@@ -47,3 +47,10 @@ Antes de dar una tarea por terminada:
 - Scripts de runtime en `Assets/Scripts/<Sistema>/`; scripts de editor en `Assets/Scripts/Editor/`.
 - Sin `Debug.Log` de depuración en código que vaya a `main` (usar logs solo en herramientas de editor o temporalmente en ramas).
 - Comentarios y documentación en español, código e identificadores en inglés.
+
+## 7. Perspectiva, física y código
+
+- **Perspectiva:** 2D Top-Down 3/4 (estilo Stardew Valley), con game feel ágil (estilo Hades II).
+- **Física 2D:** `Rigidbody2D` con `gravityScale = 0` y `freezeRotation = true` (constraint `RigidbodyConstraints2D.FreezeRotation`).
+- **Colisionadores:** ubicados únicamente en los pies del personaje; el cuerpo visual no debe colisionar.
+- **Namespaces obligatorios:** `DarkFantasyGD.<Modulo>` (por ejemplo `DarkFantasyGD.Player`, `DarkFantasyGD.Combat`). Cada módulo de gameplay usa su propio namespace; no usar `namespace DarkFantasyGD` a secas ni namespaces sueltos.

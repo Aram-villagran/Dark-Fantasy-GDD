@@ -1,0 +1,160 @@
+using UnityEngine;
+
+namespace DarkFantasyGD.Player
+{
+    [RequireComponent(typeof(Rigidbody2D), typeof(PlayerInputReader))]
+    [DisallowMultipleComponent]
+    public sealed class PlayerController : MonoBehaviour
+    {
+        private const float SortingOrderFactor = 100f;
+        private const float InputThresholdSqr = 0.01f;
+
+        [Header("Datos")]
+        [SerializeField] private PlayerMovementData movementData = null;
+
+        [Header("Referencias")]
+        [SerializeField] private PlayerInputReader inputReader;
+        [SerializeField] private SpriteRenderer spriteRenderer;
+
+        private Rigidbody2D _body;
+        private PlayerStateMachine _stateMachine;
+        private float _lastDashTime = float.NegativeInfinity;
+
+        public PlayerMovementData MovementData => movementData;
+        public PlayerInputReader Input => inputReader;
+        public Rigidbody2D Body => _body;
+        public Vector2 MoveInput => inputReader != null ? inputReader.MoveInput : Vector2.zero;
+        public Vector2 FacingDirection { get; private set; } = Vector2.down;
+        public bool IsInvulnerable { get; private set; }
+
+        public PlayerIdleState IdleState { get; private set; }
+        public PlayerMoveState MoveState { get; private set; }
+        public PlayerDashState DashState { get; private set; }
+
+        private void Awake()
+        {
+            _body = GetComponent<Rigidbody2D>();
+
+            if (inputReader == null)
+            {
+                inputReader = GetComponent<PlayerInputReader>();
+            }
+
+            if (spriteRenderer == null)
+            {
+                spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+            }
+
+            if (movementData == null)
+            {
+                Debug.LogError("[PlayerController] Falta asignar PlayerMovementData.", this);
+                enabled = false;
+                return;
+            }
+
+            _stateMachine = new PlayerStateMachine(this);
+            IdleState = new PlayerIdleState(this);
+            MoveState = new PlayerMoveState(this);
+            DashState = new PlayerDashState(this);
+            _stateMachine.Initialize(IdleState);
+        }
+
+        private void OnEnable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnDashPressed += HandleDashPressed;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnDashPressed -= HandleDashPressed;
+            }
+        }
+
+        private void Update()
+        {
+            if (_stateMachine.CurrentState != DashState)
+            {
+                UpdateFacingDirection();
+            }
+
+            _stateMachine.HandleUpdate();
+        }
+
+        private void FixedUpdate()
+        {
+            _stateMachine.HandleFixedUpdate();
+        }
+
+        private void LateUpdate()
+        {
+            if (spriteRenderer == null)
+            {
+                return;
+            }
+
+            spriteRenderer.sortingOrder = Mathf.RoundToInt(-transform.position.y * SortingOrderFactor);
+        }
+
+        public void ChangeState(PlayerState nextState)
+        {
+            _stateMachine.ChangeState(nextState);
+        }
+
+        public void MoveTowards(Vector2 targetVelocity, float rate)
+        {
+            _body.linearVelocity = Vector2.MoveTowards(
+                _body.linearVelocity,
+                targetVelocity,
+                rate * Time.fixedDeltaTime);
+        }
+
+        public void Decelerate()
+        {
+            MoveTowards(Vector2.zero, movementData.Deceleration);
+        }
+
+        public void SetVelocity(Vector2 velocity)
+        {
+            _body.linearVelocity = velocity;
+        }
+
+        public void SetFacingDirection(Vector2 direction)
+        {
+            if (direction.sqrMagnitude > InputThresholdSqr)
+            {
+                FacingDirection = direction.normalized;
+            }
+        }
+
+        internal void SetInvulnerable(bool value)
+        {
+            IsInvulnerable = value;
+        }
+
+        private void UpdateFacingDirection()
+        {
+            SetFacingDirection(MoveInput);
+        }
+
+        private void HandleDashPressed()
+        {
+            if (_stateMachine == null || _stateMachine.CurrentState == DashState)
+            {
+                return;
+            }
+
+            if (Time.time - _lastDashTime < movementData.DashCooldown)
+            {
+                return;
+            }
+
+            _lastDashTime = Time.time;
+            _stateMachine.ChangeState(DashState);
+        }
+    }
+}

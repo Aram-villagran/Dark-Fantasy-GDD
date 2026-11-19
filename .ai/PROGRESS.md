@@ -5,7 +5,7 @@
 
 ## Resumen
 
-El proyecto es un **esqueleto técnico inicial**. No hay gameplay jugable todavía: existen la estructura de carpetas, cuatro scripts base, una escena de prueba de iluminación y una herramienta de editor que aún no se ha ejecutado.
+El proyecto es un **vertical slice técnico en progreso**. Ya existen la estructura de carpetas, los scripts base, el movimiento 8-direccional con dash y las escenas generadas por `DevSetup`. Falta la prueba jugable en Unity, el commit de la rebanada y el merge a `main`.
 
 ## Inventario real
 
@@ -23,10 +23,10 @@ Assets/
 │   ├── Ambient/         (vacía)
 │   ├── Music/           (vacía)
 │   └── SFX/             (vacía)
-├── Data/                (vacía)
+├── Data/                (contiene Player/DefaultPlayerMovement.asset)
 ├── Prefabs/             (vacía)
 ├── Scenes/
-│   ├── Boot/            (vacía — falta Boot.unity)
+│   ├── Boot/            (contiene Boot.unity)
 │   ├── Camp/            (vacía)
 │   ├── Levels/          (contiene TestLighting.unity)
 │   ├── UI/              (vacía)
@@ -51,29 +51,60 @@ Assets/
 | `Assets/Scripts/Core/PersistentSingleton.cs` | `DarkFantasyGD.Core` | Completo. Singleton genérico con `DontDestroyOnLoad`. |
 | `Assets/Scripts/Core/GameManager.cs` | `DarkFantasyGD.Core` | Completo como base. Carga de escenas y salida. `campSceneName = "Camp"`. |
 | `Assets/Scripts/Inventory/PlayerInventory.cs` | `DarkFantasyGD.Inventory` | Completo como base. 5 slots, `TryAdd`/`TryRemove`/`Clear`, evento `OnInventoryChanged`. |
-| `Assets/Scripts/Editor/DevSetup.cs` | `DarkFantasyGD.EditorTools` | Herramienta de editor **no ejecutada todavía**. Ver pendientes. |
+| `Assets/Scripts/Editor/DevSetup.cs` | `DarkFantasyGD.EditorTools` | Ejecutado el 2026-11-18 14:45. Generó `Boot.unity`, `DefaultPlayerMovement.asset` y regeneró `TestLighting.unity`. |
+
+### Vertical Slice 1 — movimiento y dash (rama `feat/player-movement-dash`)
+
+| Archivo | Namespace | Estado |
+|---|---|---|
+| `Assets/Scripts/Player/PlayerMovementData.cs` | `DarkFantasyGD.Player` | ScriptableObject con `moveSpeed`, `acceleration`, `deceleration`, `dashSpeed`, `dashDuration`, `dashCooldown`. |
+| `Assets/Scripts/Player/PlayerInputReader.cs` | `DarkFantasyGD.Player` | Input System: `Move` (WASD/Flechas) y `Dash` (Space/LeftShift). Expone `MoveInput` y `OnDashPressed`. |
+| `Assets/Scripts/Player/PlayerState.cs` | `DarkFantasyGD.Player` | Clase base de estado (C# puro). |
+| `Assets/Scripts/Player/PlayerStateMachine.cs` | `DarkFantasyGD.Player` | Máquina de estados finitos (C# puro). |
+| `Assets/Scripts/Player/PlayerIdleState.cs` | `DarkFantasyGD.Player` | Frenado suave y transición a `Move`. |
+| `Assets/Scripts/Player/PlayerMoveState.cs` | `DarkFantasyGD.Player` | Movimiento 8-direccional normalizado con aceleración. |
+| `Assets/Scripts/Player/PlayerDashState.cs` | `DarkFantasyGD.Player` | Impulso direccional, invulnerabilidad y retorno a `Move`/`Idle`. |
+| `Assets/Scripts/Player/PlayerController.cs` | `DarkFantasyGD.Player` | Integra `Rigidbody2D`, datos, input, estados y sorting dinámico. |
+
+- `Assets/Data/Player/DefaultPlayerMovement.asset` — **existe** (creado por `DevSetup`) con `moveSpeed` 5, `acceleration` 40, `deceleration` 50, `dashSpeed` 14, `dashDuration` 0.15 y `dashCooldown` 0.6.
+- Los `.meta` de `Assets/Scripts/Player/*.cs` ya fueron generados por Unity.
+- Validación local: `dotnet build` sobre `Assembly-CSharp-Editor.csproj` → **0 errores, 0 advertencias** (incluyendo temporalmente los scripts nuevos en el `.csproj` generado, que luego se restauró).
+- QC aplicado: desuscripción de `InputAction`, `DefaultExecutionOrder(-100)`, bloqueo de giro durante el dash, guardado/confirmación de escenas en `DevSetup`, creación de carpetas de escenas, validación de `SaveScene`, `Interpolate` + colisión `Continuous` y `Boot` en el índice 0 del build.
 
 ### Escenas
 
-- `Assets/Scenes/Levels/TestLighting.unity` — existe.
-  - Contiene: `Main Camera` (ortográfica, size 6, fondo azul oscuro), `Player_Placeholder` (sprite placeholder, escala 2x), `Global Light 2D` (azulada, intensidad 1) y `Warm Light` (punto naranja, radio 3).
-  - Generada por `DevSetup.cs`.
-- `Assets/Scenes/Boot/Boot.unity` — **no existe** (la carpeta `Boot/` está vacía).
+- `Assets/Scenes/Levels/TestLighting.unity` — existe y fue regenerada por `DevSetup` el 2026-11-18 14:45.
+  - Contiene: `Main Camera` (ortográfica, size 6, fondo azul oscuro), `Player_Placeholder`, `Global Light 2D` (azulada, intensidad 1) y `Warm Light` (punto naranja, radio 3).
+  - `Player_Placeholder` tiene `Rigidbody2D` (gravity 0, interpolación, colisión continua, FreezeRotation), `CapsuleCollider2D` en los pies (`size 0.6 x 0.15`, `offset y -0.425`), `PlayerInputReader` y `PlayerController` con `DefaultPlayerMovement.asset` asignado.
+- `Assets/Scenes/Boot/Boot.unity` — **existe** (6100 bytes), con `GameManager` e `Inventory`.
 - `Assets/Scenes/SampleScene.unity` — escena de la plantilla original de Unity.
-- `ProjectSettings/EditorBuildSettings.asset` — solo registra `SampleScene.unity`; `Boot.unity` no está en Build Settings.
+- `ProjectSettings/EditorBuildSettings.asset` — **`Boot.unity` está en el índice 0** y `SampleScene.unity` después.
 
 ### Assets
 
 - `Assets/Art/Characters/TestCharacter.png` — placeholder de 231 bytes (prácticamente vacío).
-- Resto de `Art/`, `Audio/`, `Data/`, `Prefabs/`, `Scripts/` (salvo los 4 scripts) y `ThirdParty/`: vacías.
+- `Assets/Data/Player/DefaultPlayerMovement.asset` — asset de movimiento por defecto.
+- Resto de `Art/`, `Audio/`, `Prefabs/`, `Scripts/` (salvo los scripts base y `Player/`) y `ThirdParty/`: vacías.
+
+## Incidencia resuelta — jugador invisible (2026-11-18)
+
+- **Síntoma:** en `TestLighting.unity` no se dibujaba nada y parecía que WASD no respondía.
+- **Causa:** `Assets/Art/Characters/TestCharacter.png.meta` estaba truncado (100 líneas sin salto final), Unity lo rechazó como YAML inválido e ignoró el asset. `DevSetup` generó el `SpriteRenderer` con `m_Sprite: {fileID: 0}`, así que el jugador existía y se movía pero no se renderizaba.
+- **Arreglo en `DevSetup.cs`:**
+  - `EnsureCharacterSprite()` detecta que el PNG no carga como `Sprite`, borra el `.meta` corrupto, lo hace reimportar por Unity y reaplica los ajustes de importación (Sprite, PPU 32, Point).
+  - Nuevo menú `DarkFantasyGD/Dev Setup/Repair Player Sprite`: repara el asset y reasigna el sprite (y material si falta) en el `PlayerController` de la escena abierta, guardándola.
+  - `Create Test & Boot Scenes` ahora **aborta con error** si el sprite no se puede cargar, en lugar de generar un jugador invisible.
+- **Validación:** `dotnet build Assembly-CSharp-Editor.csproj` → 0 errores, 0 advertencias.
+- **Pendiente:** ejecutar `Repair Player Sprite` desde Unity (requiere editor) y confirmar visualmente el personaje.
 
 ## Pendientes conocidos
 
-1. **Ejecutar `DevSetup`** desde el menú `DarkFantasyGD > Dev Setup > Create Test & Boot Scenes` para generar/regenerar `TestLighting.unity`, crear `Boot.unity` e importar el sprite como pixel art (32 PPU, filtro Point).
-2. **Crear contenido real de dark fantasy**: no hay GDD, arte, audio, datos ni narrativa en este proyecto (la documentación de `C:\Tere20\godot` pertenece a otro juego).
-3. **Gameplay**: no hay movimiento, combate, diálogos, moralidad, campamento ni UI. Las carpetas `Camp`, `Combat`, `Morality`, `Utils` están vacías.
-4. **Git**: el proyecto **no es un repositorio Git** todavía (no hay `.git`). Se agregó `.gitignore` para Unity 6, pero falta `git init`.
-5. **Boot flow**: `GameManager` referencia la escena `"Camp"`, que aún no existe.
+1. **Probar en Play** la rebanada de movimiento/dash: WASD y flechas, diagonales, aceleración/frenado, dash en 8 direcciones, invulnerabilidad, cooldown, orden de dibujado y ausencia de jitter/atravesamiento.
+2. **Commit** de la rebanada en `feat/player-movement-dash` (aún no existe commit de la rebanada).
+3. **Revisión humana y merge a `main`**: el humano debe probar en Unity y explicar cada script.
+4. **Crear contenido real de dark fantasy**: no hay GDD, arte, audio, datos ni narrativa en este proyecto (la documentación de `C:\Tere20\godot` pertenece a otro juego).
+5. **Gameplay restante**: siguen vacíos combate, diálogos, moralidad, campamento y UI. Las carpetas `Camp`, `Combat`, `Morality`, `Utils` están vacías.
+6. **Boot flow**: `GameManager` referencia la escena `"Camp"`, que aún no existe.
 
 ## Decisiones / notas
 

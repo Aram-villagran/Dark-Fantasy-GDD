@@ -68,3 +68,6 @@ crashlytics-build.properties
 
 # --- Plugin autogenerado de JetBrains Rider ---
 /[Aa]ssets/Plugins/Editor/JetBrains*
+
+# --- Paquetes temporales de revisión (QC) ---
+.ai/QC_BUNDLE.txt
