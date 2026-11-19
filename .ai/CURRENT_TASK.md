@@ -73,3 +73,12 @@ Dar al jugador control top-down 3/4 con game feel ágil: movimiento en 8 direcci
 - El callback de dash se dispara con `Time.timeScale = 0`; añadir guardia cuando exista menú de pausa.
 - Bindings fijos en código (WASD, flechas, Space, LeftShift): migrar a un asset `.inputactions` con soporte de gamepad y reasignación.
 - `sortingOrder` por código: migrar a Transparency Sort Axis `(0, 1, 0)` en el Renderer 2D con sprites de pivote en pies.
+
+## Punto de reanudación — sesión del 2026-11-18
+
+- **Commit de la rebanada:** `7a9594a` (`feat(player): movimiento 8-direccional y dash con FSM`) en `feat/player-movement-dash`. `main` sigue en `eddfafe`, sin merge.
+- **Probado en Unity:** movimiento 8-direccional, dash y cooldown. **No existe salto**; el desplazamiento vertical observado es el dash.
+- **Merge bloqueado:** falta que el humano confirme que entiende cada script (regla de aprendizaje, `AGENTS.md` §5). Explicación resumida por script disponible en el historial de la sesión.
+- **Repo remoto pendiente:** no hay remote y `gh` no está autenticado. Opciones: ejecutar `gh auth login` o crear el repo en la web y pasar la URL. Nombre propuesto: `dark-fantasy-game` (privado).
+- **Siguiente tarea tras el merge:** crear `feat/combat-system` y ejecutar la Rebanada 2 (núcleo `DarkFantasyGD.Combat`, ataque del jugador, `DevSetup` + `TrainingDummy`, `dotnet build` y `.ai/QC_BUNDLE.txt`).
+- **Pendiente de decidir:** `Packages/manifest.json` incluye `com.unity.ai.assistant` y `com.unity.ai.inference` añadidos por el editor; confirmar si se conservan.
