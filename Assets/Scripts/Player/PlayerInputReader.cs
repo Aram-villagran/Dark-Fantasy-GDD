@@ -59,6 +59,11 @@ namespace DarkFantasyGD.Player
 
         private void Update()
         {
+            RefreshMoveInput();
+        }
+
+        private void RefreshMoveInput()
+        {
             MoveInput = _moveAction != null && _moveAction.enabled
                 ? _moveAction.ReadValue<Vector2>()
                 : Vector2.zero;
@@ -103,6 +108,8 @@ namespace DarkFantasyGD.Player
         {
             if (context.performed)
             {
+                // El callback llega antes de Update: se refresca el movimiento para no usar el frame anterior.
+                RefreshMoveInput();
                 OnDashPressed?.Invoke();
             }
         }

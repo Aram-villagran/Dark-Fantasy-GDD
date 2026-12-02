@@ -203,15 +203,7 @@ namespace DarkFantasyGD.EditorTools
             body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
             CapsuleCollider2D feetCollider = go.AddComponent<CapsuleCollider2D>();
-            Vector2 spriteSize = sprite.bounds.size.sqrMagnitude > 0f
-                ? (Vector2)sprite.bounds.size
-                : Vector2.one;
-            feetCollider.size = new Vector2(
-                spriteSize.x * 0.6f,
-                Mathf.Max(spriteSize.y * 0.15f, 0.1f));
-            feetCollider.offset = new Vector2(
-                0f,
-                -spriteSize.y * 0.5f + feetCollider.size.y * 0.5f);
+            ConfigureFeetCollider(feetCollider, sprite);
 
             PlayerInputReader inputReader = go.AddComponent<PlayerInputReader>();
             PlayerController controller = go.AddComponent<PlayerController>();
@@ -221,6 +213,84 @@ namespace DarkFantasyGD.EditorTools
             serializedController.FindProperty("inputReader").objectReferenceValue = inputReader;
             serializedController.FindProperty("spriteRenderer").objectReferenceValue = renderer;
             serializedController.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Configura una cápsula horizontal en la franja de pies del sprite (borde inferior = base del sprite).
+        /// </summary>
+        private static void ConfigureFeetCollider(CapsuleCollider2D collider, Sprite sprite)
+        {
+            Vector2 spriteSize = sprite.bounds.size.sqrMagnitude > 0f
+                ? (Vector2)sprite.bounds.size
+                : Vector2.one;
+
+            collider.direction = CapsuleDirection2D.Horizontal;
+            collider.size = new Vector2(
+                spriteSize.x * 0.6f,
+                Mathf.Max(spriteSize.y * 0.15f, 0.1f));
+            collider.offset = new Vector2(
+                0f,
+                -spriteSize.y * 0.5f + collider.size.y * 0.5f);
+        }
+
+        /// <summary>
+        /// Repara el collider de pies del jugador en la escena de prueba (válido en batchmode).
+        /// </summary>
+        [MenuItem("DarkFantasyGD/Dev Setup/Repair Player Feet Collider")]
+        public static void RepairPlayerFeetCollider()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.Log("[DevSetup] Operación cancelada: hay escenas sin guardar.");
+                return;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(TestScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                Debug.LogError($"[DevSetup] No se pudo abrir la escena '{TestScenePath}'.");
+                return;
+            }
+
+            int repaired = 0;
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (PlayerController controller in root.GetComponentsInChildren<PlayerController>(true))
+                {
+                    CapsuleCollider2D collider = controller.GetComponent<CapsuleCollider2D>();
+                    SpriteRenderer renderer = controller.GetComponent<SpriteRenderer>();
+                    Sprite sprite = renderer != null ? renderer.sprite : null;
+
+                    if (collider == null || sprite == null)
+                    {
+                        Debug.LogError(
+                            $"[DevSetup] '{controller.name}' no tiene CapsuleCollider2D o sprite; no se repara.");
+                        return;
+                    }
+
+                    Undo.RecordObject(collider, "Repair Player Feet Collider");
+                    ConfigureFeetCollider(collider, sprite);
+                    EditorUtility.SetDirty(collider);
+                    repaired++;
+                }
+            }
+
+            if (repaired == 0)
+            {
+                Debug.LogError(
+                    "[DevSetup] No se encontró ningún PlayerController en la escena abierta.");
+                return;
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+            {
+                Debug.LogError($"[DevSetup] El collider se reparó, pero no se pudo guardar '{scene.name}'.");
+                return;
+            }
+
+            Debug.Log($"[DevSetup] Collider de pies reparado en {repaired} jugador(es) de '{scene.name}'.");
         }
 
         public static PlayerMovementData EnsureDefaultMovementData()
