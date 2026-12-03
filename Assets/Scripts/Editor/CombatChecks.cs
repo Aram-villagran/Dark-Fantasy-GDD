@@ -74,6 +74,70 @@ namespace DarkFantasyGD.EditorTools
             }
         }
 
+        /// <summary>Lógica pura del resolver y configuración de la escena (sin Play Mode).</summary>
+        [MenuItem("DarkFantasyGD/Checks/Parry")]
+        public static void RunParryChecks()
+        {
+            _failures = 0;
+
+            const float window = 0.18f;
+            const float halfAngle = 60f;
+            Vector2 facing = Vector2.left;
+            // Dirección del atacante hacia Varen: el atacante está a la izquierda, así que apunta a la derecha.
+            Vector2 fromFront = Vector2.right;
+
+            Check("resolver: frontal dentro de ventana -> Deflected",
+                ParryResolver.Resolve(true, 0.05f, window, facing, fromFront, halfAngle) == ParryOutcome.Deflected);
+            Check("resolver: frontal fuera de ventana -> FailedTiming",
+                ParryResolver.Resolve(true, 0.3f, window, facing, fromFront, halfAngle) == ParryOutcome.FailedTiming);
+            Check("resolver: por detrás dentro de ventana -> FailedDirection",
+                ParryResolver.Resolve(true, 0.05f, window, facing, Vector2.left, halfAngle) == ParryOutcome.FailedDirection);
+            Check("resolver: lado a 90 grados -> FailedDirection",
+                ParryResolver.Resolve(true, 0.05f, window, facing, Vector2.up, halfAngle) == ParryOutcome.FailedDirection);
+            Check("resolver: diagonal a 45 grados -> Deflected",
+                ParryResolver.Resolve(true, 0.05f, window, facing, new Vector2(1f, 1f), halfAngle) == ParryOutcome.Deflected);
+            Check("resolver: sin parry -> NotParrying",
+                ParryResolver.Resolve(false, 0.05f, window, facing, fromFront, halfAngle) == ParryOutcome.NotParrying);
+            Check("resolver: vector casi cero -> FailedDirection",
+                ParryResolver.Resolve(true, 0.05f, window, facing, Vector2.zero, halfAngle) == ParryOutcome.FailedDirection);
+
+            Scene scene = EditorSceneManager.OpenScene(DevSetup.TestScenePath, OpenSceneMode.Single);
+            PlayerController player = null;
+            TrainingAttacker attacker = null;
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (player == null) player = root.GetComponentInChildren<PlayerController>(true);
+                if (attacker == null) attacker = root.GetComponentInChildren<TrainingAttacker>(true);
+            }
+
+            Check("parryData asignado", player != null && player.ParryData != null);
+            Check("PlayerFeedbackTint presente", player != null && player.GetComponent<PlayerFeedbackTint>() != null);
+            Check("Training_Attacker presente", attacker != null);
+
+            bool targetAssigned = false;
+            if (attacker != null)
+            {
+                SerializedObject serializedAttacker = new SerializedObject(attacker);
+                targetAssigned = serializedAttacker.FindProperty("target").objectReferenceValue != null;
+            }
+
+            Check("Training_Attacker con target asignado", targetAssigned);
+
+            Debug.Log($"[CombatChecks] Fallos: {_failures}");
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(_failures > 0 ? 1 : 0);
+            }
+        }
+
+        /// <summary>Smoke test del parry en Play Mode (la lógica vive en <see cref="ParryPlaymodeChecks"/>).</summary>
+        [MenuItem("DarkFantasyGD/Checks/Parry (Play Mode)")]
+        public static void RunParryPlaymodeChecks()
+        {
+            ParryPlaymodeChecks.Begin();
+        }
+
         private static bool Approximately(Vector2 a, Vector2 b)
         {
             return (a - b).sqrMagnitude < 0.0001f;

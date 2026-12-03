@@ -19,7 +19,9 @@ namespace DarkFantasyGD.EditorTools
         public const string PlayerDataFolder = "Assets/Data/Player";
         public const string DefaultMovementAssetPath = PlayerDataFolder + "/DefaultPlayerMovement.asset";
         public const string DefaultAttackAssetPath = PlayerDataFolder + "/DefaultPlayerAttack.asset";
+        public const string DefaultParryAssetPath = PlayerDataFolder + "/DefaultPlayerParry.asset";
         public const string TrainingDummyName = "Training_Dummy";
+        public const string TrainingAttackerName = "Training_Attacker";
 
         [MenuItem("DarkFantasyGD/Dev Setup/Create Test & Boot Scenes")]
         public static void CreateTestAndBootScenes()
@@ -139,8 +141,9 @@ namespace DarkFantasyGD.EditorTools
             CreateCamera();
             CreateGlobalLight();
             CreateWarmLight();
-            CreateCharacter(characterSprite);
+            GameObject player = CreateCharacter(characterSprite);
             CreateTrainingDummy(characterSprite);
+            CreateTrainingAttacker(characterSprite, player.transform);
 
             if (!EditorSceneManager.SaveScene(scene, TestScenePath))
             {
@@ -188,11 +191,12 @@ namespace DarkFantasyGD.EditorTools
             light.pointLightInnerRadius = 0.5f;
         }
 
-        private static void CreateCharacter(Sprite sprite)
+        private static GameObject CreateCharacter(Sprite sprite)
         {
             Material material = LoadSpriteMaterial();
             PlayerMovementData movementData = EnsureDefaultMovementData();
             PlayerAttackData attackData = EnsureDefaultAttackData();
+            PlayerParryData parryData = EnsureDefaultParryData();
 
             GameObject go = new GameObject("Player_Placeholder");
             go.transform.localScale = new Vector3(2f, 2f, 1f);
@@ -216,9 +220,181 @@ namespace DarkFantasyGD.EditorTools
             SerializedObject serializedController = new SerializedObject(controller);
             serializedController.FindProperty("movementData").objectReferenceValue = movementData;
             serializedController.FindProperty("attackData").objectReferenceValue = attackData;
+            serializedController.FindProperty("parryData").objectReferenceValue = parryData;
             serializedController.FindProperty("inputReader").objectReferenceValue = inputReader;
             serializedController.FindProperty("spriteRenderer").objectReferenceValue = renderer;
             serializedController.ApplyModifiedPropertiesWithoutUndo();
+
+            AddFeedbackTint(controller, renderer);
+            return go;
+        }
+
+        /// <summary>Añade PlayerFeedbackTint con sus referencias asignadas.</summary>
+        private static PlayerFeedbackTint AddFeedbackTint(PlayerController controller, SpriteRenderer renderer)
+        {
+            PlayerFeedbackTint tint = controller.gameObject.AddComponent<PlayerFeedbackTint>();
+            ConfigureFeedbackTint(tint, controller, renderer);
+            return tint;
+        }
+
+        private static void ConfigureFeedbackTint(
+            PlayerFeedbackTint tint,
+            PlayerController controller,
+            SpriteRenderer renderer)
+        {
+            SerializedObject serializedTint = new SerializedObject(tint);
+            serializedTint.FindProperty("controller").objectReferenceValue = controller;
+            serializedTint.FindProperty("spriteRenderer").objectReferenceValue = renderer;
+            serializedTint.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Crea el atacante de práctica (no es un enemigo) a la izquierda del jugador.
+        /// </summary>
+        private static GameObject CreateTrainingAttacker(Sprite sprite, Transform target)
+        {
+            GameObject go = new GameObject(TrainingAttackerName);
+            go.transform.position = new Vector3(-2.5f, 0f, 0f);
+            go.transform.localScale = new Vector3(2f, 2f, 1f);
+
+            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.color = new Color(0.75f, 0.45f, 0.85f, 1f);
+            Material material = LoadSpriteMaterial();
+            if (material != null) renderer.sharedMaterial = material;
+
+            go.AddComponent<BoxCollider2D>();
+            TrainingAttacker attacker = go.AddComponent<TrainingAttacker>();
+
+            SerializedObject serializedAttacker = new SerializedObject(attacker);
+            serializedAttacker.FindProperty("spriteRenderer").objectReferenceValue = renderer;
+            serializedAttacker.FindProperty("target").objectReferenceValue = target;
+            serializedAttacker.ApplyModifiedPropertiesWithoutUndo();
+            return go;
+        }
+
+        /// <summary>
+        /// Prepara TestLighting para probar el parry (idempotente): parryData, feedback y Training_Attacker.
+        /// </summary>
+        [MenuItem("DarkFantasyGD/Dev Setup/Setup Parry Test")]
+        public static void SetupParryTest()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.Log("[DevSetup] Operación cancelada: hay escenas sin guardar.");
+                return;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(TestScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                Debug.LogError($"[DevSetup] No se pudo abrir la escena '{TestScenePath}'.");
+                return;
+            }
+
+            PlayerParryData parryData = EnsureDefaultParryData();
+            PlayerAttackData attackData = EnsureDefaultAttackData();
+            PlayerController player = null;
+            bool attackerExists = false;
+            int changes = 0;
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (player == null)
+                {
+                    player = root.GetComponentInChildren<PlayerController>(true);
+                }
+
+                if (root.GetComponentInChildren<TrainingAttacker>(true) != null)
+                {
+                    attackerExists = true;
+                }
+            }
+
+            if (player == null)
+            {
+                Debug.LogError("[DevSetup] No hay PlayerController en la escena de prueba.");
+                return;
+            }
+
+            SerializedObject serializedController = new SerializedObject(player);
+            SerializedProperty parryProperty = serializedController.FindProperty("parryData");
+            if (parryProperty.objectReferenceValue == null)
+            {
+                parryProperty.objectReferenceValue = parryData;
+                changes++;
+            }
+
+            SerializedProperty attackProperty = serializedController.FindProperty("attackData");
+            if (attackProperty.objectReferenceValue == null)
+            {
+                attackProperty.objectReferenceValue = attackData;
+                changes++;
+            }
+
+            serializedController.ApplyModifiedPropertiesWithoutUndo();
+
+            SpriteRenderer playerRenderer = player.GetComponent<SpriteRenderer>();
+            PlayerFeedbackTint tint = player.GetComponent<PlayerFeedbackTint>();
+            if (tint == null)
+            {
+                AddFeedbackTint(player, playerRenderer);
+                changes++;
+            }
+            else
+            {
+                SerializedObject serializedTint = new SerializedObject(tint);
+                if (serializedTint.FindProperty("controller").objectReferenceValue == null
+                    || serializedTint.FindProperty("spriteRenderer").objectReferenceValue == null)
+                {
+                    ConfigureFeedbackTint(tint, player, playerRenderer);
+                    changes++;
+                }
+            }
+
+            if (!attackerExists)
+            {
+                Sprite sprite = playerRenderer != null ? playerRenderer.sprite : null;
+                if (sprite == null)
+                {
+                    sprite = EnsureCharacterSprite();
+                }
+
+                if (sprite == null)
+                {
+                    Debug.LogError("[DevSetup] No hay sprite para crear Training_Attacker.");
+                    return;
+                }
+
+                CreateTrainingAttacker(sprite, player.transform);
+                changes++;
+            }
+
+            EditorUtility.SetDirty(player);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+            {
+                Debug.LogError($"[DevSetup] No se pudo guardar '{scene.name}'.");
+                return;
+            }
+
+            Debug.Log($"[DevSetup] Setup Parry Test: {changes} cambio(s) aplicados.");
+        }
+
+        public static PlayerParryData EnsureDefaultParryData()
+        {
+            EnsureFolder(PlayerDataFolder);
+
+            PlayerParryData parryData = AssetDatabase.LoadAssetAtPath<PlayerParryData>(DefaultParryAssetPath);
+            if (parryData != null)
+            {
+                return parryData;
+            }
+
+            parryData = ScriptableObject.CreateInstance<PlayerParryData>();
+            AssetDatabase.CreateAsset(parryData, DefaultParryAssetPath);
+            AssetDatabase.SaveAssets();
+            return parryData;
         }
 
         /// <summary>

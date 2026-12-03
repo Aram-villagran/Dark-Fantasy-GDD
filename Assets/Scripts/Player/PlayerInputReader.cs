@@ -11,11 +11,13 @@ namespace DarkFantasyGD.Player
         private InputAction _moveAction;
         private InputAction _dashAction;
         private InputAction _attackAction;
+        private InputAction _parryAction;
 
         public Vector2 MoveInput { get; private set; }
 
         public event Action OnDashPressed;
         public event Action OnAttackPressed;
+        public event Action OnParryPressed;
 
         private void Awake()
         {
@@ -32,6 +34,7 @@ namespace DarkFantasyGD.Player
             _moveAction.Enable();
             _dashAction.Enable();
             _attackAction.Enable();
+            _parryAction.Enable();
         }
 
         private void OnDisable()
@@ -51,6 +54,11 @@ namespace DarkFantasyGD.Player
                 _attackAction.Disable();
             }
 
+            if (_parryAction != null)
+            {
+                _parryAction.Disable();
+            }
+
             MoveInput = Vector2.zero;
         }
 
@@ -66,6 +74,12 @@ namespace DarkFantasyGD.Player
             {
                 _attackAction.performed -= HandleAttackPerformed;
                 _attackAction.Dispose();
+            }
+
+            if (_parryAction != null)
+            {
+                _parryAction.performed -= HandleParryPerformed;
+                _parryAction.Dispose();
             }
 
             _moveAction?.Dispose();
@@ -112,6 +126,11 @@ namespace DarkFantasyGD.Player
             _attackAction.AddBinding("<Mouse>/leftButton");
             _attackAction.AddBinding("<Keyboard>/j");
             _attackAction.performed += HandleAttackPerformed;
+
+            _parryAction = new InputAction(name: "Parry", type: InputActionType.Button);
+            _parryAction.AddBinding("<Mouse>/rightButton");
+            _parryAction.AddBinding("<Keyboard>/k");
+            _parryAction.performed += HandleParryPerformed;
         }
 
         private static void AddComposite(InputAction action, string up, string down, string left, string right)
@@ -139,6 +158,15 @@ namespace DarkFantasyGD.Player
             {
                 RefreshMoveInput();
                 OnAttackPressed?.Invoke();
+            }
+        }
+
+        private void HandleParryPerformed(InputAction.CallbackContext context)
+        {
+            if (context.performed)
+            {
+                RefreshMoveInput();
+                OnParryPressed?.Invoke();
             }
         }
     }

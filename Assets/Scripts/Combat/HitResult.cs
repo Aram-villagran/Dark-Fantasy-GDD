@@ -1,11 +1,13 @@
 namespace DarkFantasyGD.Combat
 {
     /// <summary>
-    /// Resultado de recibir un golpe. Pensado para ampliarse (p. ej. Parried).
+    /// Resultado de recibir un golpe.
     /// </summary>
     public enum HitResult
     {
         Ignored,
-        Hit
+        Hit,
+        /// <summary>El golpe fue desviado por un parry.</summary>
+        Parried
     }
 }

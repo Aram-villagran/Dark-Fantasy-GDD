@@ -7,6 +7,9 @@ namespace DarkFantasyGD.Player
         private float _elapsed;
         private bool _hitApplied;
         private Vector2 _attackDirection;
+        private float _damageMultiplier = 1f;
+
+        public override bool LocksFacing => true;
 
         public PlayerAttackState(PlayerController controller) : base(controller)
         {
@@ -17,6 +20,7 @@ namespace DarkFantasyGD.Player
             _elapsed = 0f;
             _hitApplied = false;
             _attackDirection = Controller.FacingDirection;
+            _damageMultiplier = Controller.CurrentAttackDamageMultiplier;
             Controller.SetVelocity(Vector2.zero);
         }
 
@@ -33,7 +37,8 @@ namespace DarkFantasyGD.Player
                     Controller.Body.position,
                     _attackDirection,
                     data,
-                    Controller.transform);
+                    Controller.transform,
+                    _damageMultiplier);
                 Controller.ReportAttackHits(connected);
             }
 

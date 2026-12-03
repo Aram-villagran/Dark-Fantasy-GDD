@@ -38,7 +38,12 @@ namespace DarkFantasyGD.Player
         /// <summary>
         /// Aplica el golpe a cada objetivo único de la hitbox. Devuelve cuántos golpes conectaron.
         /// </summary>
-        public static int Apply(Vector2 origin, Vector2 facing, PlayerAttackData data, Transform source)
+        public static int Apply(
+            Vector2 origin,
+            Vector2 facing,
+            PlayerAttackData data,
+            Transform source,
+            float damageMultiplier = 1f)
         {
             TargetBuffer.Clear();
             PointBuffer.Clear();
@@ -53,7 +58,7 @@ namespace DarkFantasyGD.Player
             {
                 Vector2 toTarget = PointBuffer[i] - origin;
                 Vector2 direction = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : fallback;
-                HitInfo hit = new HitInfo(source, data.Damage, direction);
+                HitInfo hit = new HitInfo(source, data.Damage * damageMultiplier, direction);
 
                 if (TargetBuffer[i].ReceiveHit(in hit) == HitResult.Hit)
                 {

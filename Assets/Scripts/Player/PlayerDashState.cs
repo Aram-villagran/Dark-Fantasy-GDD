@@ -7,6 +7,8 @@ namespace DarkFantasyGD.Player
         private float _elapsed;
         private Vector2 _dashDirection;
 
+        public override bool LocksFacing => true;
+
         public PlayerDashState(PlayerController controller) : base(controller)
         {
         }
