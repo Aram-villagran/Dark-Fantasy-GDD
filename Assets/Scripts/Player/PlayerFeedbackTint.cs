@@ -15,6 +15,7 @@ namespace DarkFantasyGD.Player
 
         [Header("Colores")]
         [SerializeField] private Color hitColor = new Color(1f, 0.15f, 0.15f);
+        [SerializeField] private Color deadColor = new Color(0.2f, 0.2f, 0.2f);
         [SerializeField] private Color exposedColor = new Color(0.5f, 0.05f, 0.05f);
         [SerializeField] private Color parryWindowColor = Color.cyan;
         [SerializeField] private Color parryRecoveryColor = new Color(0.45f, 0.55f, 0.7f);
@@ -82,7 +83,11 @@ namespace DarkFantasyGD.Player
             _deflectFlashTimer -= Time.deltaTime;
 
             Color color;
-            if (_deflectFlashTimer > 0f)
+            if (controller.IsDead)
+            {
+                color = deadColor;
+            }
+            else if (_deflectFlashTimer > 0f)
             {
                 color = deflectFlashColor;
             }

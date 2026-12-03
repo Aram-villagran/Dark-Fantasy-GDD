@@ -19,6 +19,7 @@ namespace DarkFantasyGD.Player
         [Header("Referencias")]
         [SerializeField] private PlayerInputReader inputReader;
         [SerializeField] private SpriteRenderer spriteRenderer;
+        [SerializeField] private Health health;
 
         private Rigidbody2D _body;
         private PlayerStateMachine _stateMachine;
@@ -26,6 +27,8 @@ namespace DarkFantasyGD.Player
         private float _lastAttackTime = float.NegativeInfinity;
         private float _lastParryTime = float.NegativeInfinity;
         private float _counterWindowEnd = float.NegativeInfinity;
+        private Vector2 _knockbackVelocity;
+        private float _knockbackEndTime = float.NegativeInfinity;
 
         public PlayerMovementData MovementData => movementData;
         public PlayerAttackData AttackData => attackData;
@@ -45,6 +48,14 @@ namespace DarkFantasyGD.Player
         public PlayerAttackState AttackState { get; private set; }
         public PlayerParryState ParryState { get; private set; }
         public PlayerExposedState ExposedState { get; private set; }
+        public PlayerHurtState HurtState { get; private set; }
+        public PlayerDeadState DeadState { get; private set; }
+
+        public Health Health => health;
+
+        /// <summary>True una vez muerto Varen (estado Dead activo).</summary>
+        public bool IsDead =>
+            DeadState != null && _stateMachine != null && _stateMachine.CurrentState == DeadState;
 
         /// <summary>Estado actual de la máquina de estados (solo lectura, para feedback y checks).</summary>
         public PlayerState CurrentState => _stateMachine?.CurrentState;
@@ -93,6 +104,11 @@ namespace DarkFantasyGD.Player
                 spriteRenderer = GetComponentInChildren<SpriteRenderer>();
             }
 
+            if (health == null)
+            {
+                health = GetComponent<Health>();
+            }
+
             if (movementData == null)
             {
                 Debug.LogError("[PlayerController] Falta asignar PlayerMovementData.", this);
@@ -104,6 +120,8 @@ namespace DarkFantasyGD.Player
             IdleState = new PlayerIdleState(this);
             MoveState = new PlayerMoveState(this);
             DashState = new PlayerDashState(this);
+            HurtState = new PlayerHurtState(this);
+            DeadState = new PlayerDeadState(this);
 
             if (attackData != null)
             {
@@ -129,6 +147,11 @@ namespace DarkFantasyGD.Player
 
         private void OnEnable()
         {
+            if (health != null)
+            {
+                health.Died += HandleDied;
+            }
+
             if (inputReader != null)
             {
                 inputReader.OnDashPressed += HandleDashPressed;
@@ -139,6 +162,11 @@ namespace DarkFantasyGD.Player
 
         private void OnDisable()
         {
+            if (health != null)
+            {
+                health.Died -= HandleDied;
+            }
+
             if (inputReader != null)
             {
                 inputReader.OnDashPressed -= HandleDashPressed;
@@ -213,11 +241,17 @@ namespace DarkFantasyGD.Player
         }
 
         /// <summary>
-        /// Recibe un golpe. Sin vida ni daño real: solo resuelve el parry y emite eventos.
+        /// Recibe un golpe: dash e invulnerabilidad lo ignoran, el parry a tiempo lo desvía sin daño y
+        /// cualquier otro golpe resta vida y aplica knockback.
         /// </summary>
         public HitResult ReceiveHit(in HitInfo hit)
         {
             if (_stateMachine == null || IsInvulnerable)
+            {
+                return HitResult.Ignored;
+            }
+
+            if (health != null && (health.IsDead || health.IsInvulnerable))
             {
                 return HitResult.Ignored;
             }
@@ -243,14 +277,64 @@ namespace DarkFantasyGD.Player
                     return HitResult.Parried;
                 }
 
+                // Parry fallido: castigo (Exposed) que también aplica el knockback.
+                StartKnockback(hit.Direction);
                 ChangeState(ExposedState);
+                ApplyDamage(hit.Damage);
                 ParryResolved?.Invoke(outcome);
                 HitReceived?.Invoke(hit, HitResult.Hit);
                 return HitResult.Hit;
             }
 
+            StartKnockback(hit.Direction);
+            ChangeState(HurtState);
+            ApplyDamage(hit.Damage);
             HitReceived?.Invoke(hit, HitResult.Hit);
             return HitResult.Hit;
+        }
+
+        /// <summary>
+        /// Aplica la velocidad de knockback si sigue activo. Devuelve true si la ha escrito
+        /// (los estados lo usan en su FixedUpdate para no duplicar lógica).
+        /// </summary>
+        public bool ApplyKnockback()
+        {
+            if (Time.time >= _knockbackEndTime)
+            {
+                return false;
+            }
+
+            _body.linearVelocity = _knockbackVelocity;
+            return true;
+        }
+
+        private void StartKnockback(Vector2 direction)
+        {
+            HealthData healthData = health != null ? health.Data : null;
+            if (healthData == null || direction.sqrMagnitude <= 0.0001f)
+            {
+                _knockbackVelocity = Vector2.zero;
+                _knockbackEndTime = float.NegativeInfinity;
+                return;
+            }
+
+            _knockbackVelocity = direction.normalized * healthData.KnockbackSpeed;
+            _knockbackEndTime = Time.time + healthData.KnockbackDuration;
+        }
+
+        private void ApplyDamage(float amount)
+        {
+            if (health != null)
+            {
+                // Si la vida llega a 0, Health.Died cambia a PlayerDeadState de forma síncrona.
+                health.TryTakeDamage(amount);
+            }
+        }
+
+        private void HandleDied()
+        {
+            _knockbackEndTime = float.NegativeInfinity;
+            ChangeState(DeadState);
         }
 
         /// <summary>Intenta iniciar un parry. Solo desde Idle/Move y respetando el cooldown.</summary>
@@ -327,7 +411,7 @@ namespace DarkFantasyGD.Player
 
         private void HandleDashPressed()
         {
-            if (_stateMachine == null || _stateMachine.CurrentState == DashState)
+            if (_stateMachine == null || _stateMachine.CurrentState == DashState || IsDead)
             {
                 return;
             }

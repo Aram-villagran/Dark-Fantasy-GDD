@@ -229,6 +229,103 @@ namespace DarkFantasyGD.EditorTools
             EnemyPlaymodeChecks.Begin();
         }
 
+        /// <summary>Datos y configuración de vida/reinicio en la escena (sin Play Mode).</summary>
+        [MenuItem("DarkFantasyGD/Checks/Health")]
+        public static void RunHealthChecks()
+        {
+            _failures = 0;
+
+            CheckHealthAsset("HealthData del jugador", DevSetup.DefaultPlayerHealthAssetPath);
+            CheckHealthAsset("HealthData del enemigo", DevSetup.DefaultTrainingAttackerHealthAssetPath);
+            Check("TestLighting en Build Settings", DevSetup.IsSceneInBuild(DevSetup.TestScenePath));
+
+            Scene scene = EditorSceneManager.OpenScene(DevSetup.TestScenePath, OpenSceneMode.Single);
+            PlayerController player = null;
+            Core.TestSceneRestarter restarter = null;
+            List<TrainingAttacker> attackers = new List<TrainingAttacker>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (player == null) player = root.GetComponentInChildren<PlayerController>(true);
+                if (restarter == null) restarter = root.GetComponentInChildren<Core.TestSceneRestarter>(true);
+                attackers.AddRange(root.GetComponentsInChildren<TrainingAttacker>(true));
+            }
+
+            Check("exactamente un TrainingAttacker", attackers.Count == 1);
+            Check("jugador presente", player != null);
+
+            Health playerHealth = null;
+            Health attackerHealth = null;
+
+            if (player != null)
+            {
+                playerHealth = player.GetComponent<Health>();
+                Check("jugador con Health y data", HasHealthData(playerHealth));
+                Check("PlayerController.health asignado",
+                    playerHealth != null && new SerializedObject(player).FindProperty("health").objectReferenceValue == playerHealth);
+                CheckBar("jugador", player.gameObject, playerHealth);
+            }
+
+            if (attackers.Count == 1)
+            {
+                attackerHealth = attackers[0].GetComponent<Health>();
+                Check("enemigo con Health y data", HasHealthData(attackerHealth));
+                Check("TrainingAttacker.health asignado",
+                    attackerHealth != null
+                    && new SerializedObject(attackers[0]).FindProperty("health").objectReferenceValue == attackerHealth);
+                CheckBar("enemigo", attackers[0].gameObject, attackerHealth);
+            }
+
+            Check("Test_Restarter presente", restarter != null);
+            if (restarter != null)
+            {
+                SerializedObject so = new SerializedObject(restarter);
+                Check("restarter referencia la vida del jugador",
+                    playerHealth != null && so.FindProperty("playerHealth").objectReferenceValue == playerHealth);
+                Check("restarter referencia la vida del enemigo",
+                    attackerHealth != null && so.FindProperty("enemyHealth").objectReferenceValue == attackerHealth);
+            }
+
+            Debug.Log($"[CombatChecks] Fallos: {_failures}");
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(_failures > 0 ? 1 : 0);
+            }
+        }
+
+        /// <summary>Prueba de vida, daño, knockback, muerte y reinicio en Play Mode (<see cref="HealthPlaymodeChecks"/>).</summary>
+        [MenuItem("DarkFantasyGD/Checks/Health (Play Mode)")]
+        public static void RunHealthPlaymodeChecks()
+        {
+            HealthPlaymodeChecks.Begin();
+        }
+
+        private static void CheckHealthAsset(string label, string path)
+        {
+            HealthData data = AssetDatabase.LoadAssetAtPath<HealthData>(path);
+            Check(label + " existe", data != null);
+            Check(label + " con valores > 0",
+                data != null && data.MaxHealth > 0f && data.InvulnerabilityDuration > 0f
+                && data.KnockbackSpeed > 0f && data.KnockbackDuration > 0f);
+        }
+
+        private static bool HasHealthData(Health health)
+        {
+            return health != null && new SerializedObject(health).FindProperty("data").objectReferenceValue != null;
+        }
+
+        private static void CheckBar(string label, GameObject go, Health health)
+        {
+            HealthBarPlaceholder bar = go.GetComponent<HealthBarPlaceholder>();
+            bool referenced = false;
+            if (bar != null)
+            {
+                SerializedObject so = new SerializedObject(bar);
+                referenced = health != null && so.FindProperty("health").objectReferenceValue == health;
+            }
+
+            Check("barra de vida del " + label + " presente y referenciada", referenced);
+        }
+
         private static bool Approximately(Vector2 a, Vector2 b)
         {
             return (a - b).sqrMagnitude < 0.0001f;

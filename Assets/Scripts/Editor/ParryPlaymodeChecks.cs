@@ -18,7 +18,7 @@ namespace DarkFantasyGD.EditorTools
         private const string ArmedKey = "DarkFantasyGD.ParryPlay.Armed";
         private const string ExitCodeKey = "DarkFantasyGD.ParryPlay.ExitCode";
         private const string PendingEnterKey = "DarkFantasyGD.ParryPlay.PendingEnter";
-        private const double TimeoutSeconds = 20.0;
+        private const double TimeoutSeconds = 30.0;
         private const double SettleSeconds = 10.0;
 
         private static double _enterDeadline;
@@ -127,7 +127,7 @@ namespace DarkFantasyGD.EditorTools
 
             if (EditorApplication.timeSinceStartup > _deadline)
             {
-                Check("timeout global de 20 s", false);
+                Check("timeout global de 30 s", false);
                 Finish();
                 return;
             }
@@ -255,6 +255,8 @@ namespace DarkFantasyGD.EditorTools
             Check("segundo TryStartParry", _player.TryStartParry());
             yield return WaitUntil(() => !_player.IsParryWindowActive);
             Check("tras la ventana sigue en postura de recuperación", _player.IsParryRecovery);
+            // El knockback y la invulnerabilidad existen: recoloca al enemigo en alcance antes del golpe.
+            PlaceAttackerLeftOfPlayer();
             _lastStrike = HitResult.Ignored;
             _attacker.StrikeNow();
             Check("golpe fuera de ventana devuelve Hit", _lastStrike == HitResult.Hit);
@@ -272,6 +274,8 @@ namespace DarkFantasyGD.EditorTools
             yield return Wait(data.ParryCooldown + 0.1f);
 
             // 6) Parry de espaldas al atacante.
+            yield return WaitUntil(() => !_player.Health.IsInvulnerable);
+            PlaceAttackerLeftOfPlayer();
             _player.SetFacingDirection(Vector2.right);
             Check("TryStartParry de espaldas", _player.TryStartParry());
             _lastStrike = HitResult.Ignored;
@@ -279,6 +283,18 @@ namespace DarkFantasyGD.EditorTools
             Check("golpe por la espalda dentro de ventana devuelve Hit", _lastStrike == HitResult.Hit);
             Check("Varen queda expuesto por dirección", _player.IsExposed);
             yield return WaitUntil(() => !_player.IsExposed);
+            Check("Varen sigue vivo tras los golpes", !_player.Health.IsDead);
+        }
+
+        /// <summary>Deja al enemigo a 1.4 a la izquierda de Varen, quieto y dentro del alcance del golpe.</summary>
+        private static void PlaceAttackerLeftOfPlayer()
+        {
+            Rigidbody2D attackerBody = _attacker.GetComponent<Rigidbody2D>();
+            Vector2 position = (Vector2)_player.transform.position + Vector2.left * 1.4f;
+            attackerBody.position = position;
+            attackerBody.linearVelocity = Vector2.zero;
+            _attacker.transform.position = position;
+            Physics2D.SyncTransforms();
         }
 
         private static IEnumerator Wait(float seconds)

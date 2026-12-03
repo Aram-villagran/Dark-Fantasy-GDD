@@ -337,7 +337,8 @@ namespace DarkFantasyGD.EditorTools
             Check("parry temprano: StrikeResolved Hit", _lastStrike == HitResult.Hit);
             Check("parry temprano: Varen queda expuesto", _player.IsExposed);
 
-            // 5) 360 grados: el jugador pasa al lado opuesto del enemigo.
+            // 5) 360 grados: el jugador pasa al lado opuesto del enemigo (tras acabar el knockback).
+            yield return Wait(0.2f);
             Vector2 enemyPosition = _attacker.transform.position;
             Vector2 oldOffset = (Vector2)_player.transform.position - enemyPosition;
             Vector2 oppositeOffset = -oldOffset.normalized * 1.4f;
@@ -363,6 +364,7 @@ namespace DarkFantasyGD.EditorTools
             yield return WaitUntil(() => _strikeCount > strikesBefore);
             Check("esquiva fuera del cono: StrikeResolved Ignored", _lastStrike == HitResult.Ignored);
             Check("esquiva: el jugador no recibe golpe", _playerHitCount == playerHitsBefore);
+            Check("Varen sigue vivo tras los golpes", !_player.Health.IsDead);
         }
     }
 }

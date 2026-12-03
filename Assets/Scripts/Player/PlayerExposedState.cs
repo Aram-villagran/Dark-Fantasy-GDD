@@ -18,12 +18,18 @@ namespace DarkFantasyGD.Player
         public override void Enter()
         {
             _startTime = Time.time;
-            Controller.SetVelocity(Vector2.zero);
+            if (!Controller.ApplyKnockback())
+            {
+                Controller.SetVelocity(Vector2.zero);
+            }
         }
 
         public override void HandleFixedUpdate()
         {
-            Controller.SetVelocity(Vector2.zero);
+            if (!Controller.ApplyKnockback())
+            {
+                Controller.SetVelocity(Vector2.zero);
+            }
 
             if (Time.time - _startTime >= Controller.ParryData.ExposedDuration)
             {

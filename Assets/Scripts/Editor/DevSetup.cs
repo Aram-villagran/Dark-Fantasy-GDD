@@ -22,6 +22,9 @@ namespace DarkFantasyGD.EditorTools
         public const string DefaultParryAssetPath = PlayerDataFolder + "/DefaultPlayerParry.asset";
         public const string CombatDataFolder = "Assets/Data/Combat";
         public const string DefaultTrainingAttackerAssetPath = CombatDataFolder + "/DefaultTrainingAttacker.asset";
+        public const string DefaultPlayerHealthAssetPath = PlayerDataFolder + "/DefaultPlayerHealth.asset";
+        public const string DefaultTrainingAttackerHealthAssetPath = CombatDataFolder + "/DefaultTrainingAttackerHealth.asset";
+        public const string TestRestarterName = "Test_Restarter";
         public const string TrainingDummyName = "Training_Dummy";
         public const string TrainingAttackerName = "Training_Attacker";
 
@@ -544,6 +547,198 @@ namespace DarkFantasyGD.EditorTools
             }
 
             Debug.Log($"[DevSetup] Setup Parry Test: {changes} cambio(s) aplicados.");
+        }
+
+        /// <summary>
+        /// Prepara TestLighting para probar vida, daño y reinicio (idempotente). Orden recomendado:
+        /// ejecutar SetupEnemyTest primero y este menú después (si SetupEnemyTest recrea el enemigo,
+        /// este menú le vuelve a añadir Health y la barra). Guarda solo si hubo cambios.
+        /// </summary>
+        [MenuItem("DarkFantasyGD/Dev Setup/Setup Health Test")]
+        public static void SetupHealthTest()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.Log("[DevSetup] Operación cancelada: hay escenas sin guardar.");
+                return;
+            }
+
+            int changes = 0;
+
+            Scene scene = EditorSceneManager.OpenScene(TestScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                Debug.LogError($"[DevSetup] No se pudo abrir la escena '{TestScenePath}'.");
+                return;
+            }
+
+            PlayerController player = null;
+            List<TrainingAttacker> attackers = new List<TrainingAttacker>();
+            Core.TestSceneRestarter restarter = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (player == null) player = root.GetComponentInChildren<PlayerController>(true);
+                if (restarter == null) restarter = root.GetComponentInChildren<Core.TestSceneRestarter>(true);
+                attackers.AddRange(root.GetComponentsInChildren<TrainingAttacker>(true));
+            }
+
+            if (player == null || attackers.Count != 1)
+            {
+                Debug.LogError("[DevSetup] Hace falta un PlayerController y exactamente un TrainingAttacker en la escena.");
+                return;
+            }
+
+            TrainingAttacker attacker = attackers[0];
+
+            // Se cargan tras abrir la escena (modo Single descarga assets no usados y dejaría referencias nulas).
+            HealthData playerHealthData = EnsureHealthData(
+                DefaultPlayerHealthAssetPath, 50f, 0.6f, 8f, 0.12f, ref changes);
+            HealthData attackerHealthData = EnsureHealthData(
+                DefaultTrainingAttackerHealthAssetPath, 60f, 0.25f, 6f, 0.1f, ref changes);
+
+            Health playerHealth = EnsureHealthComponent(player.gameObject, playerHealthData, ref changes);
+            Health attackerHealth = EnsureHealthComponent(attacker.gameObject, attackerHealthData, ref changes);
+            EnsureHealthBar(player.gameObject, playerHealth, new Color(0.25f, 0.8f, 0.3f), ref changes);
+            EnsureHealthBar(attacker.gameObject, attackerHealth, new Color(0.85f, 0.15f, 0.15f), ref changes);
+            AssignReference(player, "health", playerHealth, ref changes);
+            AssignReference(attacker, "health", attackerHealth, ref changes);
+
+            if (restarter == null)
+            {
+                restarter = new GameObject(TestRestarterName).AddComponent<Core.TestSceneRestarter>();
+                changes++;
+            }
+
+            AssignReference(restarter, "playerHealth", playerHealth, ref changes);
+            AssignReference(restarter, "enemyHealth", attackerHealth, ref changes);
+
+            if (EnsureSceneInBuild(TestScenePath))
+            {
+                changes++;
+            }
+
+            if (changes > 0)
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene))
+                {
+                    Debug.LogError($"[DevSetup] No se pudo guardar '{scene.name}'.");
+                    return;
+                }
+            }
+
+            Debug.Log($"[DevSetup] Setup Health Test: {changes} cambio(s) aplicados.");
+        }
+
+        private static HealthData EnsureHealthData(
+            string path,
+            float maxHealth,
+            float invulnerability,
+            float knockbackSpeed,
+            float knockbackDuration,
+            ref int changes)
+        {
+            HealthData data = AssetDatabase.LoadAssetAtPath<HealthData>(path);
+            if (data != null)
+            {
+                return data;
+            }
+
+            EnsureFolder(System.IO.Path.GetDirectoryName(path).Replace('\\', '/'));
+            data = ScriptableObject.CreateInstance<HealthData>();
+            data.Configure(maxHealth, invulnerability, knockbackSpeed, knockbackDuration);
+            AssetDatabase.CreateAsset(data, path);
+            AssetDatabase.SaveAssets();
+            changes++;
+            return data;
+        }
+
+        private static Health EnsureHealthComponent(GameObject go, HealthData data, ref int changes)
+        {
+            Health health = go.GetComponent<Health>();
+            if (health == null)
+            {
+                health = go.AddComponent<Health>();
+                changes++;
+            }
+
+            AssignReference(health, "data", data, ref changes);
+            return health;
+        }
+
+        private static void EnsureHealthBar(GameObject go, Health health, Color fillColor, ref int changes)
+        {
+            HealthBarPlaceholder bar = go.GetComponent<HealthBarPlaceholder>();
+            if (bar == null)
+            {
+                bar = go.AddComponent<HealthBarPlaceholder>();
+                SerializedObject created = new SerializedObject(bar);
+                created.FindProperty("fillColor").colorValue = fillColor;
+                created.ApplyModifiedPropertiesWithoutUndo();
+                changes++;
+            }
+
+            AssignReference(bar, "health", health, ref changes);
+            AssignReference(bar, "characterRenderer", go.GetComponentInChildren<SpriteRenderer>(), ref changes);
+        }
+
+        /// <summary>Asigna una referencia serializada solo si difiere (para que el menú sea idempotente).</summary>
+        private static void AssignReference(
+            UnityEngine.Object owner,
+            string property,
+            UnityEngine.Object value, ref int changes)
+        {
+            // Referencia destruida o descargada ("fake null"): no se puede asignar y no debe pasar por válida.
+            if (!object.ReferenceEquals(value, null) && value == null)
+            {
+                Debug.LogError($"[DevSetup] La referencia para '{property}' en '{owner.name}' es inválida (fake null).");
+                return;
+            }
+
+            SerializedObject so = new SerializedObject(owner);
+            SerializedProperty prop = so.FindProperty(property);
+            if (prop.objectReferenceValue == value)
+            {
+                return;
+            }
+
+            prop.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            changes++;
+        }
+
+        /// <summary>Añade la escena a Build Settings sin tocar las existentes. Devuelve true si la añadió.</summary>
+        private static bool EnsureSceneInBuild(string scenePath)
+        {
+            EditorBuildSettingsScene[] current = EditorBuildSettings.scenes;
+            foreach (EditorBuildSettingsScene existing in current)
+            {
+                if (existing.path == scenePath)
+                {
+                    return false;
+                }
+            }
+
+            List<EditorBuildSettingsScene> scenes = new List<EditorBuildSettingsScene>(current)
+            {
+                new EditorBuildSettingsScene(scenePath, true)
+            };
+            EditorBuildSettings.scenes = scenes.ToArray();
+            return true;
+        }
+
+        /// <summary>True si la escena figura en Build Settings.</summary>
+        public static bool IsSceneInBuild(string scenePath)
+        {
+            foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
+            {
+                if (scene.path == scenePath)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static PlayerParryData EnsureDefaultParryData()

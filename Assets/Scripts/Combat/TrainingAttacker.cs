@@ -5,8 +5,9 @@ namespace DarkFantasyGD.Combat
 {
     /// <summary>
     /// Enemigo de prueba cenital: idle, se acerca al objetivo, telegrafía (aviso visual con cono bloqueado
-    /// en cualquier ángulo), golpea y se recupera. Sin vida, muerte ni IA compleja.
-    /// Recibe el ataque del jugador (flash y contadores) sin interrumpirse.
+    /// en cualquier ángulo), golpea y se recupera. Sin IA compleja.
+    /// Recibe el ataque del jugador (vida, knockback, flash y contadores) sin interrumpirse; al morir
+    /// pasa a la fase Dead.
     /// </summary>
     [RequireComponent(typeof(Collider2D), typeof(Rigidbody2D))]
     [DisallowMultipleComponent]
@@ -18,7 +19,8 @@ namespace DarkFantasyGD.Combat
             Approach,
             Telegraph,
             Recover,
-            Stunned
+            Stunned,
+            Dead
         }
 
         private const float SortingOrderFactor = 100f;
@@ -34,6 +36,7 @@ namespace DarkFantasyGD.Combat
         [SerializeField] private Rigidbody2D body;
         [SerializeField] private LineRenderer telegraphOutline;
         [SerializeField] private LineRenderer telegraphProgress;
+        [SerializeField] private Health health;
 
         [Header("Feedback placeholder")]
         [SerializeField] private Color telegraphColor = new Color(1f, 0.55f, 0.1f);
@@ -44,6 +47,7 @@ namespace DarkFantasyGD.Combat
         [SerializeField] private Color progressColor = new Color(1f, 0.25f, 0.1f);
         [SerializeField] private Color strikeFlashColor = new Color(1f, 0.9f, 0.9f);
         [SerializeField, Min(0f)] private float strikeFlashDuration = 0.1f;
+        [SerializeField] private Color deadColor = new Color(0.25f, 0.25f, 0.25f, 0.5f);
 
         private Color _baseColor = Color.white;
         private Phase _phase = Phase.Idle;
@@ -51,6 +55,8 @@ namespace DarkFantasyGD.Combat
         private float _hitFlashTimer;
         private float _strikeFlashTimer;
         private Vector2 _lockedDirection = Vector2.right;
+        private Vector2 _knockbackVelocity;
+        private float _knockbackEndTime = float.NegativeInfinity;
         private readonly Vector3[] _arcBuffer = new Vector3[ArcSegments + 1];
         private readonly Vector3[] _outlineBuffer = new Vector3[ArcSegments + 3];
 
@@ -67,6 +73,11 @@ namespace DarkFantasyGD.Combat
         public bool AutoAttack { get; set; } = true;
 
         public Phase CurrentPhase => _phase;
+
+        public Health Health => health;
+
+        /// <summary>True si el enemigo ha muerto (fase Dead).</summary>
+        public bool IsDead => _phase == Phase.Dead;
 
         /// <summary>Dirección bloqueada del último aviso/golpe (enemigo hacia objetivo).</summary>
         public Vector2 LockedDirection => _lockedDirection;
@@ -111,7 +122,28 @@ namespace DarkFantasyGD.Combat
                 return;
             }
 
+            if (health == null)
+            {
+                health = GetComponent<Health>();
+            }
+
             HideIndicators();
+        }
+
+        private void OnEnable()
+        {
+            if (health != null)
+            {
+                health.Died += HandleDied;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (health != null)
+            {
+                health.Died -= HandleDied;
+            }
         }
 
         private void Update()
@@ -153,6 +185,9 @@ namespace DarkFantasyGD.Combat
                     }
 
                     break;
+
+                case Phase.Dead:
+                    break;
             }
 
             UpdateIndicators();
@@ -163,6 +198,19 @@ namespace DarkFantasyGD.Combat
         {
             if (body == null)
             {
+                return;
+            }
+
+            if (_phase == Phase.Dead)
+            {
+                body.linearVelocity = Vector2.zero;
+                return;
+            }
+
+            // El knockback tiene prioridad sobre el movimiento, pero no cambia la fase.
+            if (Time.time < _knockbackEndTime)
+            {
+                body.linearVelocity = _knockbackVelocity;
                 return;
             }
 
@@ -195,6 +243,11 @@ namespace DarkFantasyGD.Combat
         /// </summary>
         public void StrikeNow()
         {
+            if (_phase == Phase.Dead)
+            {
+                return;
+            }
+
             if (target != null)
             {
                 Vector2 toTarget = (Vector2)target.position - (Vector2)transform.position;
@@ -209,10 +262,49 @@ namespace DarkFantasyGD.Combat
 
         public HitResult ReceiveHit(in HitInfo hit)
         {
+            if (_phase == Phase.Dead || (health != null && (health.IsDead || health.IsInvulnerable)))
+            {
+                return HitResult.Ignored;
+            }
+
             HitCount++;
             DamageTaken += hit.Damage;
             _hitFlashTimer = hitFlashDuration;
+
+            HealthData healthData = health != null ? health.Data : null;
+            if (healthData != null && hit.Direction.sqrMagnitude > 0.0001f)
+            {
+                _knockbackVelocity = hit.Direction.normalized * healthData.KnockbackSpeed;
+                _knockbackEndTime = Time.time + healthData.KnockbackDuration;
+            }
+
+            // Si la vida llega a 0, Health.Died lanza HandleDied de forma síncrona.
+            if (health != null)
+            {
+                health.TryTakeDamage(hit.Damage);
+            }
+
             return HitResult.Hit;
+        }
+
+        private void HandleDied()
+        {
+            _knockbackEndTime = float.NegativeInfinity;
+            _strikeFlashTimer = 0f;
+            HideIndicators();
+
+            if (body != null)
+            {
+                body.linearVelocity = Vector2.zero;
+            }
+
+            // Sin colliders no bloquea el paso ni recibe más golpes.
+            foreach (Collider2D collider in GetComponents<Collider2D>())
+            {
+                collider.enabled = false;
+            }
+
+            SetPhase(Phase.Dead, 0f);
         }
 
         private float TargetDistance()
@@ -362,7 +454,11 @@ namespace DarkFantasyGD.Combat
                 return;
             }
 
-            if (_hitFlashTimer > 0f)
+            if (_phase == Phase.Dead)
+            {
+                spriteRenderer.color = deadColor;
+            }
+            else if (_hitFlashTimer > 0f)
             {
                 spriteRenderer.color = hitFlashColor;
             }

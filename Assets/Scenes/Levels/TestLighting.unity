@@ -134,6 +134,8 @@ GameObject:
   - component: {fileID: 508040058}
   - component: {fileID: 508040057}
   - component: {fileID: 508040063}
+  - component: {fileID: 508040064}
+  - component: {fileID: 508040065}
   m_Layer: 0
   m_Name: Player_Placeholder
   m_TagString: Untagged
@@ -158,6 +160,7 @@ MonoBehaviour:
   parryData: {fileID: 11400000, guid: 5d49cbb2b7082984c982a8f9ce5eeb7a, type: 2}
   inputReader: {fileID: 508040058}
   spriteRenderer: {fileID: 508040061}
+  health: {fileID: 508040064}
 --- !u!114 &508040058
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -324,6 +327,7 @@ MonoBehaviour:
   controller: {fileID: 508040057}
   spriteRenderer: {fileID: 508040061}
   hitColor: {r: 1, g: 0.15, b: 0.15, a: 1}
+  deadColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
   exposedColor: {r: 0.5, g: 0.05, b: 0.05, a: 1}
   parryWindowColor: {r: 0, g: 1, b: 1, a: 1}
   parryRecoveryColor: {r: 0.45, g: 0.55, b: 0.7, a: 1}
@@ -331,6 +335,38 @@ MonoBehaviour:
   deflectFlashColor: {r: 1, g: 1, b: 1, a: 1}
   hitFlashDuration: 0.15
   deflectFlashDuration: 0.1
+--- !u!114 &508040064
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 508040056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6100418a40ceb24db2b6ea328b7b7ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Combat.Health
+  data: {fileID: 11400000, guid: cbd31a14da46de64aa56cf0a3aec8275, type: 2}
+--- !u!114 &508040065
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 508040056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86dc4b7517b394c4e92052f5198220eb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Combat.HealthBarPlaceholder
+  health: {fileID: 508040064}
+  characterRenderer: {fileID: 508040061}
+  barWidth: 1.2
+  barHeight: 0.14
+  margin: 0.2
+  backgroundColor: {r: 0.08, g: 0.08, b: 0.08, a: 0.9}
+  fillColor: {r: 0.25, g: 0.8, b: 0.3, a: 1}
 --- !u!1 &557556843
 GameObject:
   m_ObjectHideFlags: 0
@@ -431,6 +467,53 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 557556843}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &915444569
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 915444571}
+  - component: {fileID: 915444570}
+  m_Layer: 0
+  m_Name: Test_Restarter
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &915444570
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 915444569}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7db9445eaf574ce4c80d36f21b985f02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Core.TestSceneRestarter
+  playerHealth: {fileID: 508040064}
+  enemyHealth: {fileID: 1170215162}
+  restartDelay: 2.5
+--- !u!4 &915444571
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 915444569}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -608,6 +691,8 @@ GameObject:
   - component: {fileID: 1170215158}
   - component: {fileID: 1170215157}
   - component: {fileID: 1170215156}
+  - component: {fileID: 1170215162}
+  - component: {fileID: 1170215163}
   m_Layer: 0
   m_Name: Training_Attacker
   m_TagString: Untagged
@@ -633,6 +718,7 @@ MonoBehaviour:
   body: {fileID: 1170215159}
   telegraphOutline: {fileID: 1625083308}
   telegraphProgress: {fileID: 1534174010}
+  health: {fileID: 1170215162}
   telegraphColor: {r: 1, g: 0.55, b: 0.1, a: 1}
   stunColor: {r: 0.3, g: 0.45, b: 1, a: 1}
   hitFlashColor: {r: 1, g: 0, b: 0, a: 1}
@@ -641,6 +727,7 @@ MonoBehaviour:
   progressColor: {r: 1, g: 0.25, b: 0.1, a: 1}
   strikeFlashColor: {r: 1, g: 0.9, b: 0.9, a: 1}
   strikeFlashDuration: 0.1
+  deadColor: {r: 0.25, g: 0.25, b: 0.25, a: 0.5}
 --- !u!61 &1170215157
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -828,6 +915,38 @@ Transform:
   - {fileID: 1534174011}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1170215162
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1170215155}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6100418a40ceb24db2b6ea328b7b7ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Combat.Health
+  data: {fileID: 11400000, guid: 6c2f9bf8f42ad524c8bbf09f10dcdacf, type: 2}
+--- !u!114 &1170215163
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1170215155}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86dc4b7517b394c4e92052f5198220eb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Combat.HealthBarPlaceholder
+  health: {fileID: 1170215162}
+  characterRenderer: {fileID: 1170215160}
+  barWidth: 1.2
+  barHeight: 0.14
+  margin: 0.2
+  backgroundColor: {r: 0.08, g: 0.08, b: 0.08, a: 0.9}
+  fillColor: {r: 0.85, g: 0.15, b: 0.15, a: 1}
 --- !u!1 &1448643885
 GameObject:
   m_ObjectHideFlags: 0
@@ -1367,3 +1486,4 @@ SceneRoots:
   - {fileID: 508040062}
   - {fileID: 1086878486}
   - {fileID: 1170215161}
+  - {fileID: 915444571}
