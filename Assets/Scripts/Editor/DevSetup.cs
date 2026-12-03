@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DarkFantasyGD.Combat;
 using DarkFantasyGD.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -17,6 +18,8 @@ namespace DarkFantasyGD.EditorTools
         public const string BootScenePath = BootFolder + "/Boot.unity";
         public const string PlayerDataFolder = "Assets/Data/Player";
         public const string DefaultMovementAssetPath = PlayerDataFolder + "/DefaultPlayerMovement.asset";
+        public const string DefaultAttackAssetPath = PlayerDataFolder + "/DefaultPlayerAttack.asset";
+        public const string TrainingDummyName = "Training_Dummy";
 
         [MenuItem("DarkFantasyGD/Dev Setup/Create Test & Boot Scenes")]
         public static void CreateTestAndBootScenes()
@@ -137,6 +140,7 @@ namespace DarkFantasyGD.EditorTools
             CreateGlobalLight();
             CreateWarmLight();
             CreateCharacter(characterSprite);
+            CreateTrainingDummy(characterSprite);
 
             if (!EditorSceneManager.SaveScene(scene, TestScenePath))
             {
@@ -188,6 +192,7 @@ namespace DarkFantasyGD.EditorTools
         {
             Material material = LoadSpriteMaterial();
             PlayerMovementData movementData = EnsureDefaultMovementData();
+            PlayerAttackData attackData = EnsureDefaultAttackData();
 
             GameObject go = new GameObject("Player_Placeholder");
             go.transform.localScale = new Vector3(2f, 2f, 1f);
@@ -210,9 +215,131 @@ namespace DarkFantasyGD.EditorTools
 
             SerializedObject serializedController = new SerializedObject(controller);
             serializedController.FindProperty("movementData").objectReferenceValue = movementData;
+            serializedController.FindProperty("attackData").objectReferenceValue = attackData;
             serializedController.FindProperty("inputReader").objectReferenceValue = inputReader;
             serializedController.FindProperty("spriteRenderer").objectReferenceValue = renderer;
             serializedController.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Crea el objetivo de práctica a la derecha del jugador.
+        /// </summary>
+        private static GameObject CreateTrainingDummy(Sprite sprite)
+        {
+            GameObject go = new GameObject(TrainingDummyName);
+            go.transform.position = new Vector3(2.5f, 0f, 0f);
+            go.transform.localScale = new Vector3(2f, 2f, 1f);
+
+            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.color = new Color(0.6f, 0.6f, 0.6f, 1f);
+            Material material = LoadSpriteMaterial();
+            if (material != null) renderer.sharedMaterial = material;
+
+            go.AddComponent<BoxCollider2D>();
+            TrainingDummy dummy = go.AddComponent<TrainingDummy>();
+
+            SerializedObject serializedDummy = new SerializedObject(dummy);
+            serializedDummy.FindProperty("spriteRenderer").objectReferenceValue = renderer;
+            serializedDummy.ApplyModifiedPropertiesWithoutUndo();
+            return go;
+        }
+
+        /// <summary>
+        /// Prepara la escena de prueba para el ataque: asigna attackData y crea el Training_Dummy si faltan.
+        /// </summary>
+        [MenuItem("DarkFantasyGD/Dev Setup/Setup Attack Test")]
+        public static void SetupAttackTest()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.Log("[DevSetup] Operación cancelada: hay escenas sin guardar.");
+                return;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(TestScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                Debug.LogError($"[DevSetup] No se pudo abrir la escena '{TestScenePath}'.");
+                return;
+            }
+
+            PlayerAttackData attackData = EnsureDefaultAttackData();
+            int assigned = 0;
+            bool dummyExists = false;
+            Sprite playerSprite = null;
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (PlayerController controller in root.GetComponentsInChildren<PlayerController>(true))
+                {
+                    SerializedObject serializedController = new SerializedObject(controller);
+                    SerializedProperty property = serializedController.FindProperty("attackData");
+                    if (property.objectReferenceValue == null)
+                    {
+                        property.objectReferenceValue = attackData;
+                        serializedController.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(controller);
+                        assigned++;
+                    }
+
+                    SpriteRenderer renderer = controller.GetComponent<SpriteRenderer>();
+                    if (renderer != null)
+                    {
+                        playerSprite = renderer.sprite;
+                    }
+                }
+
+                if (root.GetComponentInChildren<TrainingDummy>(true) != null)
+                {
+                    dummyExists = true;
+                }
+            }
+
+            bool created = false;
+            if (!dummyExists)
+            {
+                if (playerSprite == null)
+                {
+                    playerSprite = EnsureCharacterSprite();
+                }
+
+                if (playerSprite == null)
+                {
+                    Debug.LogError("[DevSetup] No hay sprite para crear Training_Dummy.");
+                    return;
+                }
+
+                CreateTrainingDummy(playerSprite);
+                created = true;
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+            {
+                Debug.LogError($"[DevSetup] No se pudo guardar '{scene.name}'.");
+                return;
+            }
+
+            Debug.Log(
+                $"[DevSetup] Setup Attack Test: attackData asignado en {assigned} jugador(es); " +
+                $"Training_Dummy {(created ? "creado" : "ya existía")}.");
+        }
+
+        public static PlayerAttackData EnsureDefaultAttackData()
+        {
+            EnsureFolder(PlayerDataFolder);
+
+            PlayerAttackData attackData = AssetDatabase.LoadAssetAtPath<PlayerAttackData>(DefaultAttackAssetPath);
+            if (attackData != null)
+            {
+                return attackData;
+            }
+
+            attackData = ScriptableObject.CreateInstance<PlayerAttackData>();
+            AssetDatabase.CreateAsset(attackData, DefaultAttackAssetPath);
+            AssetDatabase.SaveAssets();
+            return attackData;
         }
 
         /// <summary>

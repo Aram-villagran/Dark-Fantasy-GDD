@@ -10,10 +10,12 @@ namespace DarkFantasyGD.Player
     {
         private InputAction _moveAction;
         private InputAction _dashAction;
+        private InputAction _attackAction;
 
         public Vector2 MoveInput { get; private set; }
 
         public event Action OnDashPressed;
+        public event Action OnAttackPressed;
 
         private void Awake()
         {
@@ -29,6 +31,7 @@ namespace DarkFantasyGD.Player
 
             _moveAction.Enable();
             _dashAction.Enable();
+            _attackAction.Enable();
         }
 
         private void OnDisable()
@@ -43,6 +46,11 @@ namespace DarkFantasyGD.Player
                 _dashAction.Disable();
             }
 
+            if (_attackAction != null)
+            {
+                _attackAction.Disable();
+            }
+
             MoveInput = Vector2.zero;
         }
 
@@ -52,6 +60,12 @@ namespace DarkFantasyGD.Player
             {
                 _dashAction.performed -= HandleDashPerformed;
                 _dashAction.Dispose();
+            }
+
+            if (_attackAction != null)
+            {
+                _attackAction.performed -= HandleAttackPerformed;
+                _attackAction.Dispose();
             }
 
             _moveAction?.Dispose();
@@ -93,6 +107,11 @@ namespace DarkFantasyGD.Player
             _dashAction.AddBinding("<Keyboard>/space");
             _dashAction.AddBinding("<Keyboard>/leftShift");
             _dashAction.performed += HandleDashPerformed;
+
+            _attackAction = new InputAction(name: "Attack", type: InputActionType.Button);
+            _attackAction.AddBinding("<Mouse>/leftButton");
+            _attackAction.AddBinding("<Keyboard>/j");
+            _attackAction.performed += HandleAttackPerformed;
         }
 
         private static void AddComposite(InputAction action, string up, string down, string left, string right)
@@ -111,6 +130,15 @@ namespace DarkFantasyGD.Player
                 // El callback llega antes de Update: se refresca el movimiento para no usar el frame anterior.
                 RefreshMoveInput();
                 OnDashPressed?.Invoke();
+            }
+        }
+
+        private void HandleAttackPerformed(InputAction.CallbackContext context)
+        {
+            if (context.performed)
+            {
+                RefreshMoveInput();
+                OnAttackPressed?.Invoke();
             }
         }
     }

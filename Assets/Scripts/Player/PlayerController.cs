@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace DarkFantasyGD.Player
@@ -11,6 +12,7 @@ namespace DarkFantasyGD.Player
 
         [Header("Datos")]
         [SerializeField] private PlayerMovementData movementData = null;
+        [SerializeField] private PlayerAttackData attackData = null;
 
         [Header("Referencias")]
         [SerializeField] private PlayerInputReader inputReader;
@@ -19,8 +21,10 @@ namespace DarkFantasyGD.Player
         private Rigidbody2D _body;
         private PlayerStateMachine _stateMachine;
         private float _lastDashTime = float.NegativeInfinity;
+        private float _lastAttackTime = float.NegativeInfinity;
 
         public PlayerMovementData MovementData => movementData;
+        public PlayerAttackData AttackData => attackData;
         public PlayerInputReader Input => inputReader;
         public Rigidbody2D Body => _body;
         public Vector2 MoveInput => inputReader != null ? inputReader.MoveInput : Vector2.zero;
@@ -30,6 +34,10 @@ namespace DarkFantasyGD.Player
         public PlayerIdleState IdleState { get; private set; }
         public PlayerMoveState MoveState { get; private set; }
         public PlayerDashState DashState { get; private set; }
+        public PlayerAttackState AttackState { get; private set; }
+
+        /// <summary>Se dispara al resolver un ataque con el número de golpes conectados.</summary>
+        public event Action<int> AttackHitResolved;
 
         private void Awake()
         {
@@ -56,6 +64,16 @@ namespace DarkFantasyGD.Player
             IdleState = new PlayerIdleState(this);
             MoveState = new PlayerMoveState(this);
             DashState = new PlayerDashState(this);
+
+            if (attackData != null)
+            {
+                AttackState = new PlayerAttackState(this);
+            }
+            else
+            {
+                Debug.LogError("[PlayerController] Falta asignar PlayerAttackData; el ataque queda desactivado.", this);
+            }
+
             _stateMachine.Initialize(IdleState);
         }
 
@@ -64,6 +82,7 @@ namespace DarkFantasyGD.Player
             if (inputReader != null)
             {
                 inputReader.OnDashPressed += HandleDashPressed;
+                inputReader.OnAttackPressed += HandleAttackPressed;
             }
         }
 
@@ -72,12 +91,13 @@ namespace DarkFantasyGD.Player
             if (inputReader != null)
             {
                 inputReader.OnDashPressed -= HandleDashPressed;
+                inputReader.OnAttackPressed -= HandleAttackPressed;
             }
         }
 
         private void Update()
         {
-            if (_stateMachine.CurrentState != DashState)
+            if (_stateMachine.CurrentState != DashState && _stateMachine.CurrentState != AttackState)
             {
                 UpdateFacingDirection();
             }
@@ -136,6 +156,11 @@ namespace DarkFantasyGD.Player
             IsInvulnerable = value;
         }
 
+        internal void ReportAttackHits(int connected)
+        {
+            AttackHitResolved?.Invoke(connected);
+        }
+
         private void UpdateFacingDirection()
         {
             SetFacingDirection(MoveInput);
@@ -155,6 +180,40 @@ namespace DarkFantasyGD.Player
 
             _lastDashTime = Time.time;
             _stateMachine.ChangeState(DashState);
+        }
+
+        private void HandleAttackPressed()
+        {
+            if (_stateMachine == null || AttackState == null)
+            {
+                return;
+            }
+
+            PlayerState current = _stateMachine.CurrentState;
+            if (current != IdleState && current != MoveState)
+            {
+                return;
+            }
+
+            if (Time.time - _lastAttackTime < attackData.AttackCooldown)
+            {
+                return;
+            }
+
+            _lastAttackTime = Time.time;
+            _stateMachine.ChangeState(AttackState);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (attackData == null)
+            {
+                return;
+            }
+
+            Vector2 center = PlayerAttackHitbox.GetCenter(transform.position, FacingDirection, attackData.HitboxOffset);
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireCube(center, attackData.HitboxSize);
         }
     }
 }
