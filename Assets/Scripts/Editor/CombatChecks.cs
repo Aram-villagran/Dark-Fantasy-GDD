@@ -138,6 +138,97 @@ namespace DarkFantasyGD.EditorTools
             ParryPlaymodeChecks.Begin();
         }
 
+        /// <summary>Geometría del cono, datos y configuración del enemigo en la escena (sin Play Mode).</summary>
+        [MenuItem("DarkFantasyGD/Checks/Enemy")]
+        public static void RunEnemyChecks()
+        {
+            _failures = 0;
+
+            // Cono de ataque: 8 direcciones (360 grados) con la dirección bloqueada hacia el punto.
+            const float range = 2f;
+            const float halfAngle = 50f;
+            Vector2 origin = new Vector2(1f, -2f);
+            bool allInside = true;
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * 45f * Mathf.Deg2Rad;
+                Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                allInside &= EnemyAttackArea.Contains(origin, direction, range, halfAngle, origin + direction * 1.4f);
+            }
+
+            Check("cono: dentro en las 8 direcciones", allInside);
+            Check("cono: fuera de rango -> false",
+                !EnemyAttackArea.Contains(origin, Vector2.right, range, halfAngle, origin + Vector2.right * 2.5f));
+            Check("cono: punto detrás -> false",
+                !EnemyAttackArea.Contains(origin, Vector2.right, range, halfAngle, origin + Vector2.left * 1.4f));
+            Check("cono: objetivo movido de lado -> false",
+                !EnemyAttackArea.Contains(origin, Vector2.right, range, halfAngle, origin + Vector2.up * 1.4f));
+            Check("cono: punto en el origen -> false",
+                !EnemyAttackArea.Contains(origin, Vector2.right, range, halfAngle, origin));
+            Check("cono: dirección nula -> false",
+                !EnemyAttackArea.Contains(origin, Vector2.zero, range, halfAngle, origin + Vector2.right));
+
+            // Asset de datos.
+            TrainingAttackerData assetData =
+                AssetDatabase.LoadAssetAtPath<TrainingAttackerData>(DevSetup.DefaultTrainingAttackerAssetPath);
+            PlayerParryData parryAsset = AssetDatabase.LoadAssetAtPath<PlayerParryData>(DevSetup.DefaultParryAssetPath);
+            Check("asset TrainingAttackerData existe", assetData != null);
+            Check("telegraphDuration >= 0.35",
+                assetData != null && assetData.TelegraphDuration >= TrainingAttackerData.MinTelegraphDuration);
+            Check("telegraphDuration >= 2 x parryWindow",
+                assetData != null && parryAsset != null
+                && assetData.TelegraphDuration >= 2f * parryAsset.ParryWindow);
+
+            // Escena.
+            Scene scene = EditorSceneManager.OpenScene(DevSetup.TestScenePath, OpenSceneMode.Single);
+            List<TrainingAttacker> attackers = new List<TrainingAttacker>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                attackers.AddRange(root.GetComponentsInChildren<TrainingAttacker>(true));
+            }
+
+            Check("exactamente un TrainingAttacker", attackers.Count == 1);
+            if (attackers.Count == 1)
+            {
+                TrainingAttacker attacker = attackers[0];
+                SerializedObject so = new SerializedObject(attacker);
+                Check("data asignado", so.FindProperty("data").objectReferenceValue != null);
+                Check("target asignado", so.FindProperty("target").objectReferenceValue != null);
+
+                Rigidbody2D body = attacker.GetComponent<Rigidbody2D>();
+                Check("Rigidbody2D dynamic con gravedad 0",
+                    body != null && body.bodyType == RigidbodyType2D.Dynamic && body.gravityScale == 0f);
+
+                bool solid = false;
+                bool trigger = false;
+                foreach (Collider2D collider in attacker.GetComponents<Collider2D>())
+                {
+                    if (collider.isTrigger) trigger = true;
+                    else solid = true;
+                }
+
+                Check("collider sólido de pies", solid);
+                Check("hurtbox trigger", trigger);
+                Check("LineRenderer telegraphOutline asignado",
+                    so.FindProperty("telegraphOutline").objectReferenceValue != null);
+                Check("LineRenderer telegraphProgress asignado",
+                    so.FindProperty("telegraphProgress").objectReferenceValue != null);
+            }
+
+            Debug.Log($"[CombatChecks] Fallos: {_failures}");
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(_failures > 0 ? 1 : 0);
+            }
+        }
+
+        /// <summary>Prueba del enemigo en Play Mode (la lógica vive en <see cref="EnemyPlaymodeChecks"/>).</summary>
+        [MenuItem("DarkFantasyGD/Checks/Enemy (Play Mode)")]
+        public static void RunEnemyPlaymodeChecks()
+        {
+            EnemyPlaymodeChecks.Begin();
+        }
+
         private static bool Approximately(Vector2 a, Vector2 b)
         {
             return (a - b).sqrMagnitude < 0.0001f;

@@ -20,6 +20,8 @@ namespace DarkFantasyGD.EditorTools
         public const string DefaultMovementAssetPath = PlayerDataFolder + "/DefaultPlayerMovement.asset";
         public const string DefaultAttackAssetPath = PlayerDataFolder + "/DefaultPlayerAttack.asset";
         public const string DefaultParryAssetPath = PlayerDataFolder + "/DefaultPlayerParry.asset";
+        public const string CombatDataFolder = "Assets/Data/Combat";
+        public const string DefaultTrainingAttackerAssetPath = CombatDataFolder + "/DefaultTrainingAttacker.asset";
         public const string TrainingDummyName = "Training_Dummy";
         public const string TrainingAttackerName = "Training_Attacker";
 
@@ -249,28 +251,191 @@ namespace DarkFantasyGD.EditorTools
         }
 
         /// <summary>
-        /// Crea el atacante de práctica (no es un enemigo) a la izquierda del jugador.
+        /// Crea el enemigo de prueba completo en diagonal respecto al jugador (se acerca en ángulo).
         /// </summary>
         private static GameObject CreateTrainingAttacker(Sprite sprite, Transform target)
         {
+            TrainingAttackerData attackerData = EnsureDefaultTrainingAttackerData();
+            Material material = LoadSpriteMaterial();
+
             GameObject go = new GameObject(TrainingAttackerName);
-            go.transform.position = new Vector3(-2.5f, 0f, 0f);
+            go.transform.position = new Vector3(-4f, 3f, 0f);
             go.transform.localScale = new Vector3(2f, 2f, 1f);
 
             SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = sprite;
             renderer.color = new Color(0.75f, 0.45f, 0.85f, 1f);
-            Material material = LoadSpriteMaterial();
             if (material != null) renderer.sharedMaterial = material;
 
-            go.AddComponent<BoxCollider2D>();
+            Rigidbody2D body = go.AddComponent<Rigidbody2D>();
+            body.bodyType = RigidbodyType2D.Dynamic;
+            body.gravityScale = 0f;
+            body.constraints = RigidbodyConstraints2D.FreezeRotation;
+            body.interpolation = RigidbodyInterpolation2D.Interpolate;
+
+            // Collider sólido solo en los pies; el hurtbox trigger cubre el cuerpo para el hitbox del jugador.
+            CapsuleCollider2D feet = go.AddComponent<CapsuleCollider2D>();
+            ConfigureFeetCollider(feet, sprite);
+
+            BoxCollider2D hurtbox = go.AddComponent<BoxCollider2D>();
+            hurtbox.isTrigger = true;
+            hurtbox.size = (Vector2)sprite.bounds.size * 0.8f;
+            hurtbox.offset = Vector2.zero;
+
+            LineRenderer outline = CreateTelegraphLine(go.transform, "TelegraphOutline", material);
+            LineRenderer progress = CreateTelegraphLine(go.transform, "TelegraphProgress", material);
+
             TrainingAttacker attacker = go.AddComponent<TrainingAttacker>();
 
             SerializedObject serializedAttacker = new SerializedObject(attacker);
+            serializedAttacker.FindProperty("data").objectReferenceValue = attackerData;
             serializedAttacker.FindProperty("spriteRenderer").objectReferenceValue = renderer;
+            serializedAttacker.FindProperty("body").objectReferenceValue = body;
+            serializedAttacker.FindProperty("telegraphOutline").objectReferenceValue = outline;
+            serializedAttacker.FindProperty("telegraphProgress").objectReferenceValue = progress;
             serializedAttacker.FindProperty("target").objectReferenceValue = target;
             serializedAttacker.ApplyModifiedPropertiesWithoutUndo();
             return go;
+        }
+
+        private static LineRenderer CreateTelegraphLine(Transform parent, string name, Material material)
+        {
+            GameObject child = new GameObject(name);
+            child.transform.SetParent(parent, false);
+
+            LineRenderer line = child.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.widthMultiplier = 0.06f;
+            line.numCapVertices = 2;
+            line.numCornerVertices = 2;
+            line.sortingOrder = 5000;
+            if (material != null) line.sharedMaterial = material;
+            line.enabled = false;
+            return child.GetComponent<LineRenderer>();
+        }
+
+        public static TrainingAttackerData EnsureDefaultTrainingAttackerData()
+        {
+            EnsureFolder(CombatDataFolder);
+
+            TrainingAttackerData attackerData =
+                AssetDatabase.LoadAssetAtPath<TrainingAttackerData>(DefaultTrainingAttackerAssetPath);
+            if (attackerData != null)
+            {
+                return attackerData;
+            }
+
+            attackerData = ScriptableObject.CreateInstance<TrainingAttackerData>();
+            AssetDatabase.CreateAsset(attackerData, DefaultTrainingAttackerAssetPath);
+            AssetDatabase.SaveAssets();
+            return attackerData;
+        }
+
+        /// <summary>True si el enemigo tiene datos, referencias, física y colliders esperados.</summary>
+        private static bool IsEnemyComplete(TrainingAttacker attacker)
+        {
+            SerializedObject so = new SerializedObject(attacker);
+            Rigidbody2D body = attacker.GetComponent<Rigidbody2D>();
+
+            bool hasTrigger = false;
+            bool hasSolid = false;
+            foreach (Collider2D collider in attacker.GetComponents<Collider2D>())
+            {
+                if (collider.isTrigger) hasTrigger = true;
+                else hasSolid = true;
+            }
+
+            return so.FindProperty("data").objectReferenceValue != null
+                && so.FindProperty("target").objectReferenceValue != null
+                && so.FindProperty("spriteRenderer").objectReferenceValue != null
+                && so.FindProperty("body").objectReferenceValue != null
+                && so.FindProperty("telegraphOutline").objectReferenceValue != null
+                && so.FindProperty("telegraphProgress").objectReferenceValue != null
+                && body != null
+                && body.bodyType == RigidbodyType2D.Dynamic
+                && hasTrigger
+                && hasSolid;
+        }
+
+        /// <summary>
+        /// Prepara TestLighting para probar al enemigo (idempotente): deja exactamente un
+        /// Training_Attacker completo y guarda solo si hubo cambios.
+        /// </summary>
+        [MenuItem("DarkFantasyGD/Dev Setup/Setup Enemy Test")]
+        public static void SetupEnemyTest()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.Log("[DevSetup] Operación cancelada: hay escenas sin guardar.");
+                return;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(TestScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                Debug.LogError($"[DevSetup] No se pudo abrir la escena '{TestScenePath}'.");
+                return;
+            }
+
+            EnsureDefaultTrainingAttackerData();
+
+            PlayerController player = null;
+            List<TrainingAttacker> attackers = new List<TrainingAttacker>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (player == null)
+                {
+                    player = root.GetComponentInChildren<PlayerController>(true);
+                }
+
+                attackers.AddRange(root.GetComponentsInChildren<TrainingAttacker>(true));
+            }
+
+            if (player == null)
+            {
+                Debug.LogError("[DevSetup] No hay PlayerController en la escena de prueba.");
+                return;
+            }
+
+            int changes = 0;
+            bool valid = attackers.Count == 1 && IsEnemyComplete(attackers[0]);
+
+            if (!valid)
+            {
+                foreach (TrainingAttacker attacker in attackers)
+                {
+                    UnityEngine.Object.DestroyImmediate(attacker.gameObject);
+                    changes++;
+                }
+
+                SpriteRenderer playerRenderer = player.GetComponent<SpriteRenderer>();
+                Sprite sprite = playerRenderer != null ? playerRenderer.sprite : null;
+                if (sprite == null)
+                {
+                    sprite = EnsureCharacterSprite();
+                }
+
+                if (sprite == null)
+                {
+                    Debug.LogError("[DevSetup] No hay sprite para crear Training_Attacker.");
+                    return;
+                }
+
+                CreateTrainingAttacker(sprite, player.transform);
+                changes++;
+            }
+
+            if (changes > 0)
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene))
+                {
+                    Debug.LogError($"[DevSetup] No se pudo guardar '{scene.name}'.");
+                    return;
+                }
+            }
+
+            Debug.Log($"[DevSetup] Setup Enemy Test: {changes} cambio(s) aplicados.");
         }
 
         /// <summary>

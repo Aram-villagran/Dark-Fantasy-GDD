@@ -216,6 +216,15 @@ namespace DarkFantasyGD.EditorTools
             }
 
             _attacker.AutoAttack = false;
+
+            // El enemigo ya no está pegado al jugador: lo coloca a 1.4 a la izquierda para que esté en alcance.
+            Rigidbody2D attackerBody = _attacker.GetComponent<Rigidbody2D>();
+            Vector2 attackerPosition = (Vector2)_player.transform.position + Vector2.left * 1.4f;
+            attackerBody.position = attackerPosition;
+            attackerBody.linearVelocity = Vector2.zero;
+            _attacker.transform.position = attackerPosition;
+            Physics2D.SyncTransforms();
+
             _attacker.StrikeResolved += result => _lastStrike = result;
             PlayerParryData data = _player.ParryData;
 

@@ -4,48 +4,88 @@ using UnityEngine;
 namespace DarkFantasyGD.Combat
 {
     /// <summary>
-    /// Atacante simulado de práctica para probar el parry. No es un enemigo: sin IA, sin vida, estático.
-    /// Ciclo: espera, telegrafía y golpea al objetivo si está en rango.
+    /// Enemigo de prueba cenital: idle, se acerca al objetivo, telegrafía (aviso visual con cono bloqueado
+    /// en cualquier ángulo), golpea y se recupera. Sin vida, muerte ni IA compleja.
+    /// Recibe el ataque del jugador (flash y contadores) sin interrumpirse.
     /// </summary>
-    [RequireComponent(typeof(Collider2D))]
+    [RequireComponent(typeof(Collider2D), typeof(Rigidbody2D))]
     [DisallowMultipleComponent]
     public sealed class TrainingAttacker : MonoBehaviour, IDamageable
     {
-        private enum Phase
+        public enum Phase
         {
-            Waiting,
-            Telegraphing,
+            Idle,
+            Approach,
+            Telegraph,
+            Recover,
             Stunned
         }
+
+        private const float SortingOrderFactor = 100f;
+        private const float StopDistanceFactor = 0.9f;
+        private const int ArcSegments = 16;
+
+        [Header("Datos")]
+        [SerializeField] private TrainingAttackerData data;
 
         [Header("Referencias")]
         [SerializeField] private Transform target;
         [SerializeField] private SpriteRenderer spriteRenderer;
-
-        [Header("Ataque")]
-        [SerializeField, Min(0f)] private float attackInterval = 2.5f;
-        [SerializeField, Min(0f)] private float telegraphDuration = 0.7f;
-        [SerializeField, Min(0f)] private float strikeRange = 3.5f;
-        [SerializeField, Min(0f)] private float damage = 10f;
-        [SerializeField, Min(0f)] private float stunOnParry = 1f;
+        [SerializeField] private Rigidbody2D body;
+        [SerializeField] private LineRenderer telegraphOutline;
+        [SerializeField] private LineRenderer telegraphProgress;
 
         [Header("Feedback placeholder")]
         [SerializeField] private Color telegraphColor = new Color(1f, 0.55f, 0.1f);
         [SerializeField] private Color stunColor = new Color(0.3f, 0.45f, 1f);
         [SerializeField] private Color hitFlashColor = Color.red;
         [SerializeField, Min(0f)] private float hitFlashDuration = 0.12f;
+        [SerializeField] private Color outlineColor = new Color(1f, 0.7f, 0.15f);
+        [SerializeField] private Color progressColor = new Color(1f, 0.25f, 0.1f);
+        [SerializeField] private Color strikeFlashColor = new Color(1f, 0.9f, 0.9f);
+        [SerializeField, Min(0f)] private float strikeFlashDuration = 0.1f;
 
         private Color _baseColor = Color.white;
-        private Phase _phase = Phase.Waiting;
+        private Phase _phase = Phase.Idle;
         private float _phaseTimer;
-        private float _flashTimer;
+        private float _hitFlashTimer;
+        private float _strikeFlashTimer;
+        private Vector2 _lockedDirection = Vector2.right;
+        private readonly Vector3[] _arcBuffer = new Vector3[ArcSegments + 1];
+        private readonly Vector3[] _outlineBuffer = new Vector3[ArcSegments + 3];
 
+        /// <summary>Veces que el jugador ha golpeado a este enemigo.</summary>
         public int HitCount { get; private set; }
+
+        /// <summary>Veces que el parry del jugador ha desviado su golpe.</summary>
         public int ParriedCount { get; private set; }
+
+        /// <summary>Daño acumulado recibido del jugador (solo para verificar multiplicadores).</summary>
+        public float DamageTaken { get; private set; }
+
+        /// <summary>Con false se queda siempre en Idle (los checks dependen de ello).</summary>
         public bool AutoAttack { get; set; } = true;
+
+        public Phase CurrentPhase => _phase;
+
+        /// <summary>Dirección bloqueada del último aviso/golpe (enemigo hacia objetivo).</summary>
+        public Vector2 LockedDirection => _lockedDirection;
+
+        public TrainingAttackerData Data => data;
+
+        /// <summary>Segundos que faltan para el golpe; 0 fuera de Telegraph.</summary>
+        public float TelegraphRemaining => _phase == Phase.Telegraph ? Mathf.Max(0f, _phaseTimer) : 0f;
+
+        /// <summary>True si algún indicador visual del aviso/golpe está activo.</summary>
+        public bool IndicatorsActive =>
+            (telegraphOutline != null && telegraphOutline.enabled)
+            && (telegraphProgress != null && telegraphProgress.enabled);
 
         /// <summary>Resultado de cada golpe lanzado contra el objetivo.</summary>
         public event Action<HitResult> StrikeResolved;
+
+        /// <summary>Se dispara al cambiar de fase.</summary>
+        public event Action<Phase> PhaseChanged;
 
         private void Awake()
         {
@@ -54,39 +94,48 @@ namespace DarkFantasyGD.Combat
                 spriteRenderer = GetComponentInChildren<SpriteRenderer>();
             }
 
+            if (body == null)
+            {
+                body = GetComponent<Rigidbody2D>();
+            }
+
             if (spriteRenderer != null)
             {
                 _baseColor = spriteRenderer.color;
             }
 
-            _phaseTimer = attackInterval;
+            if (data == null)
+            {
+                Debug.LogError("[TrainingAttacker] Falta asignar TrainingAttackerData.", this);
+                enabled = false;
+                return;
+            }
+
+            HideIndicators();
         }
 
         private void Update()
         {
             float dt = Time.deltaTime;
 
-            if (_flashTimer > 0f)
-            {
-                _flashTimer -= dt;
-            }
+            if (_hitFlashTimer > 0f) _hitFlashTimer -= dt;
+            if (_strikeFlashTimer > 0f) _strikeFlashTimer -= dt;
 
             switch (_phase)
             {
-                case Phase.Waiting:
-                    if (AutoAttack)
+                case Phase.Idle:
+                    if (AutoAttack && TargetDistance() <= data.DetectRange)
                     {
-                        _phaseTimer -= dt;
-                        if (_phaseTimer <= 0f)
-                        {
-                            _phase = Phase.Telegraphing;
-                            _phaseTimer = telegraphDuration;
-                        }
+                        SetPhase(Phase.Approach, 0f);
                     }
 
                     break;
 
-                case Phase.Telegraphing:
+                case Phase.Approach:
+                    UpdateApproach();
+                    break;
+
+                case Phase.Telegraph:
                     _phaseTimer -= dt;
                     if (_phaseTimer <= 0f)
                     {
@@ -95,65 +144,215 @@ namespace DarkFantasyGD.Combat
 
                     break;
 
+                case Phase.Recover:
                 case Phase.Stunned:
                     _phaseTimer -= dt;
                     if (_phaseTimer <= 0f)
                     {
-                        EnterWaiting();
+                        SetPhase(AutoAttack && TargetDistance() <= data.DetectRange ? Phase.Approach : Phase.Idle, 0f);
                     }
 
                     break;
             }
 
+            UpdateIndicators();
             ApplyColor();
         }
 
-        /// <summary>Golpe inmediato sin telegrafiar (para checks).</summary>
+        private void FixedUpdate()
+        {
+            if (body == null)
+            {
+                return;
+            }
+
+            if (_phase == Phase.Approach && target != null)
+            {
+                Vector2 toTarget = (Vector2)target.position - body.position;
+                float stopDistance = data.AttackRange * StopDistanceFactor;
+
+                if (toTarget.magnitude > stopDistance)
+                {
+                    body.linearVelocity = toTarget.normalized * data.MoveSpeed;
+                    return;
+                }
+            }
+
+            body.linearVelocity = Vector2.zero;
+        }
+
+        private void LateUpdate()
+        {
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.sortingOrder = Mathf.RoundToInt(-transform.position.y * SortingOrderFactor);
+            }
+        }
+
+        /// <summary>
+        /// Golpe inmediato hacia el objetivo actual, sin aviso. SOLO para checks automáticos:
+        /// la IA nunca lo usa (todo ataque real se telegrafía).
+        /// </summary>
         public void StrikeNow()
         {
+            if (target != null)
+            {
+                Vector2 toTarget = (Vector2)target.position - (Vector2)transform.position;
+                if (toTarget.sqrMagnitude > 0.0001f)
+                {
+                    _lockedDirection = toTarget.normalized;
+                }
+            }
+
             Strike();
         }
 
         public HitResult ReceiveHit(in HitInfo hit)
         {
             HitCount++;
-            _flashTimer = hitFlashDuration;
+            DamageTaken += hit.Damage;
+            _hitFlashTimer = hitFlashDuration;
             return HitResult.Hit;
+        }
+
+        private float TargetDistance()
+        {
+            return target != null
+                ? ((Vector2)target.position - (Vector2)transform.position).magnitude
+                : float.PositiveInfinity;
+        }
+
+        private void UpdateApproach()
+        {
+            if (!AutoAttack || target == null)
+            {
+                SetPhase(Phase.Idle, 0f);
+                return;
+            }
+
+            float distance = TargetDistance();
+            if (distance > data.DetectRange)
+            {
+                SetPhase(Phase.Idle, 0f);
+            }
+            else if (distance <= data.AttackRange)
+            {
+                // Bloquea la dirección hacia el objetivo en cualquier ángulo (360 grados).
+                Vector2 toTarget = (Vector2)target.position - (Vector2)transform.position;
+                _lockedDirection = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : _lockedDirection;
+                SetPhase(Phase.Telegraph, data.TelegraphDuration);
+            }
         }
 
         private void Strike()
         {
             HitResult result = HitResult.Ignored;
+            Vector2 origin = transform.position;
 
-            if (target != null && ((Vector2)target.position - (Vector2)transform.position).magnitude <= strikeRange)
+            if (target != null
+                && EnemyAttackArea.Contains(
+                    origin, _lockedDirection, data.StrikeRange, data.AttackHalfAngle, target.position))
             {
                 IDamageable damageable = target.GetComponentInParent<IDamageable>();
                 if (damageable != null)
                 {
-                    Vector2 direction = ((Vector2)target.position - (Vector2)transform.position).normalized;
-                    HitInfo hit = new HitInfo(transform, damage, direction);
+                    Vector2 direction = ((Vector2)target.position - origin).normalized;
+                    HitInfo hit = new HitInfo(transform, data.Damage, direction);
                     result = damageable.ReceiveHit(in hit);
                 }
             }
 
+            _strikeFlashTimer = strikeFlashDuration;
             StrikeResolved?.Invoke(result);
 
             if (result == HitResult.Parried)
             {
                 ParriedCount++;
-                _phase = Phase.Stunned;
-                _phaseTimer = stunOnParry;
+                SetPhase(Phase.Stunned, data.StunOnParry);
             }
             else
             {
-                EnterWaiting();
+                SetPhase(Phase.Recover, data.AttackCooldown);
             }
         }
 
-        private void EnterWaiting()
+        private void SetPhase(Phase phase, float timer)
         {
-            _phase = Phase.Waiting;
-            _phaseTimer = attackInterval;
+            _phase = phase;
+            _phaseTimer = timer;
+            PhaseChanged?.Invoke(phase);
+        }
+
+        // ---- Indicadores visuales ----
+
+        private void HideIndicators()
+        {
+            if (telegraphOutline != null) telegraphOutline.enabled = false;
+            if (telegraphProgress != null) telegraphProgress.enabled = false;
+        }
+
+        private void UpdateIndicators()
+        {
+            if (telegraphOutline == null || telegraphProgress == null)
+            {
+                return;
+            }
+
+            Vector3 origin = transform.position;
+
+            if (_phase == Phase.Telegraph)
+            {
+                float t = 1f - Mathf.Clamp01(_phaseTimer / data.TelegraphDuration);
+                DrawOutline(origin, outlineColor);
+                DrawProgress(origin, t * data.StrikeRange, progressColor);
+            }
+            else if (_strikeFlashTimer > 0f)
+            {
+                // Destello del golpe: cono completo en color de impacto.
+                DrawOutline(origin, strikeFlashColor);
+                DrawProgress(origin, data.StrikeRange, hitFlashColor);
+            }
+            else
+            {
+                HideIndicators();
+            }
+        }
+
+        private void DrawOutline(Vector3 origin, Color color)
+        {
+            FillArc(_outlineBuffer, 1, origin, data.StrikeRange);
+            _outlineBuffer[0] = origin;
+            _outlineBuffer[ArcSegments + 2] = origin;
+
+            telegraphOutline.enabled = true;
+            telegraphOutline.startColor = color;
+            telegraphOutline.endColor = color;
+            telegraphOutline.positionCount = _outlineBuffer.Length;
+            telegraphOutline.SetPositions(_outlineBuffer);
+        }
+
+        private void DrawProgress(Vector3 origin, float radius, Color color)
+        {
+            FillArc(_arcBuffer, 0, origin, radius);
+
+            telegraphProgress.enabled = true;
+            telegraphProgress.startColor = color;
+            telegraphProgress.endColor = color;
+            telegraphProgress.positionCount = _arcBuffer.Length;
+            telegraphProgress.SetPositions(_arcBuffer);
+        }
+
+        /// <summary>Rellena ArcSegments+1 puntos de un arco centrado en la dirección bloqueada.</summary>
+        private void FillArc(Vector3[] buffer, int startIndex, Vector3 origin, float radius)
+        {
+            float centerAngle = Mathf.Atan2(_lockedDirection.y, _lockedDirection.x) * Mathf.Rad2Deg;
+            float half = data.AttackHalfAngle;
+
+            for (int i = 0; i <= ArcSegments; i++)
+            {
+                float angle = (centerAngle - half + 2f * half * i / ArcSegments) * Mathf.Deg2Rad;
+                buffer[startIndex + i] = origin + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * radius;
+            }
         }
 
         private void ApplyColor()
@@ -163,11 +362,11 @@ namespace DarkFantasyGD.Combat
                 return;
             }
 
-            if (_flashTimer > 0f)
+            if (_hitFlashTimer > 0f)
             {
                 spriteRenderer.color = hitFlashColor;
             }
-            else if (_phase == Phase.Telegraphing)
+            else if (_phase == Phase.Telegraph)
             {
                 spriteRenderer.color = telegraphColor;
             }
