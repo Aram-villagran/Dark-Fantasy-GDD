@@ -1,6 +1,6 @@
 # PROGRESS.md — Estado real del proyecto
 
-> Última actualización: 2026-11-18
+> Última actualización: 2026-12-03 (ver "Cierre de sesión 2026-12-03" al final)
 > Motor: Unity 6 (`6000.6.0f1`), URP 2D, C#
 
 ## Resumen
@@ -100,10 +100,10 @@ Assets/
 ## Pendientes conocidos
 
 1. **Probar en Play** la rebanada de movimiento/dash: WASD y flechas, diagonales, aceleración/frenado, dash en 8 direcciones, invulnerabilidad, cooldown, orden de dibujado y ausencia de jitter/atravesamiento.
-2. **Commit** de la rebanada en `feat/player-movement-dash` (aún no existe commit de la rebanada).
+2. ~~**Commit** de la rebanada en `feat/player-movement-dash`~~ — **Resuelto** (ver commits de la sesión 2026-12-03).
 3. **Revisión humana y merge a `main`**: el humano debe probar en Unity y explicar cada script.
 4. **Crear contenido real de dark fantasy**: no hay GDD, arte, audio, datos ni narrativa en este proyecto (la documentación de `C:\Tere20\godot` pertenece a otro juego).
-5. **Gameplay restante**: siguen vacíos combate, diálogos, moralidad, campamento y UI. Las carpetas `Camp`, `Combat`, `Morality`, `Utils` están vacías.
+5. **Gameplay restante**: siguen vacíos diálogos, moralidad, campamento y UI. ~~Combate~~ — **Resuelto parcialmente** (ataque, parry, enemigo de prueba y vida implementados el 2026-12-03). Las carpetas `Camp`, `Morality`, `Utils` siguen vacías.
 6. **Boot flow**: `GameManager` referencia la escena `"Camp"`, que aún no existe.
 
 ## Decisiones / notas
@@ -111,3 +111,56 @@ Assets/
 - No se editan `.unity`, `.prefab`, `.asset` ni `.meta` a mano (ver `.ai/AGENTS.md`).
 - `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj` y `DarkFantasyGD.slnx` son generados por Unity y están ignorados por Git.
 - `dotnet` disponible en la máquina (10.0.401); `dotnet build` puede usarse para validar compilación.
+
+---
+
+## Cierre de sesión 2026-12-03
+
+Rama: `feat/player-movement-dash`.
+
+### Hecho en esta sesión (commits)
+
+- `2731e93` fix: dirección del dash en el mismo frame y collider de pies.
+- `da08b65` feat: ataque base del jugador con dummy de práctica.
+- `b0c651c` feat: parry direccional con ventana de contraataque.
+- `fcc0b2c` feat: enemigo de prueba con aviso (telegraph), ataque 360 y parry.
+- `0d04dbd` feat: vida, knockback, invulnerabilidad, muerte y reinicio de la escena de prueba.
+
+### Escena de prueba única
+
+- `Assets/Scenes/Levels/TestLighting.unity` (en Build Settings) con: Varen (movimiento, dash, ataque, parry, vida), `Training_Dummy` (sin vida), `Training_Attacker` (enemigo de prueba con vida) y `Test_Restarter`.
+- Menús de preparación idempotentes: `DarkFantasyGD/Dev Setup/Setup Enemy Test` y luego `Setup Health Test`.
+- Checks: `DarkFantasyGD/Checks/{Attack, Parry, Parry (Play Mode), Enemy, Enemy (Play Mode), Health, Health (Play Mode)}`. Todos pasan en batchmode sin errores ni warnings.
+
+### Valores ajustables (ScriptableObjects)
+
+- `Assets/Data/Player/DefaultPlayerMovement.asset`: `moveSpeed`, `acceleration`, `deceleration`, `dashSpeed`, `dashDuration`, `dashCooldown`.
+- `Assets/Data/Player/DefaultPlayerAttack.asset`: `damage`, `attackDuration`, `hitTime`, `attackCooldown`, `hitboxOffset`, `hitboxSize`, `hitMask`.
+- `Assets/Data/Player/DefaultPlayerParry.asset`: `parryWindow`, `parryRecovery`, `parryCooldown`, `frontalHalfAngle`, `counterWindowDuration`, `counterDamageMultiplier`, `exposedDuration`.
+- `Assets/Data/Player/DefaultPlayerHealth.asset` y `Assets/Data/Combat/DefaultTrainingAttackerHealth.asset`: `maxHealth`, `invulnerabilityDuration`, `knockbackSpeed`, `knockbackDuration`.
+- `Assets/Data/Combat/DefaultTrainingAttacker.asset`: `moveSpeed`, `detectRange`, `attackRange`, `strikeReachBonus`, `attackHalfAngle`, `telegraphDuration`, `damage`, `attackCooldown`, `stunOnParry`.
+
+### Placeholder (a sustituir)
+
+- Barra de vida en mundo sin Canvas (`HealthBarPlaceholder`).
+- Mensaje de muerte/reinicio por `OnGUI` y tecla R fija (`TestSceneRestarter`).
+- Feedback por tintes de color (`PlayerFeedbackTint`, `TrainingAttacker`, `TrainingDummy`).
+- Sprite `TestCharacter.png` y `Player_Placeholder`.
+- Bindings de input fijos en código (`PlayerInputReader`).
+- Reinicio = recarga completa de escena.
+
+### Pendientes (sin hacer)
+
+- Interfaz final de vida.
+- Arte, animaciones y VFX/SFX de golpe, parry y muerte.
+- Bindings a `.inputactions` con gamepad.
+- Guardia de pausa para el dash (`timeScale` 0).
+- Sorting por Transparency Sort Axis.
+- `GameManager` referencia la escena `"Camp"`, que no existe.
+- Confirmar el sprite del jugador con `Repair Player Sprite`.
+- Decidir si se conservan `com.unity.ai.assistant` y `com.unity.ai.inference`.
+- `PlayerMovementData` sin Tooltips.
+- 3 archivos de `ProjectSettings` con solo cambios de fin de línea sin commitear (`com.unity.learn.iet-framework/Settings.json`, `ProjectAuditorSettings.asset`, `QualitySettings.asset`).
+- No hay remoto configurado.
+- Merge a `main` bloqueado hasta que el humano pruebe en Unity y apruebe (AGENTS.md §5).
+- Inventario, moralidad, guardado e interfaz final siguen fuera de alcance.
