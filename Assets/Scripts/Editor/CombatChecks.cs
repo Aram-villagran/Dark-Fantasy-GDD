@@ -83,7 +83,7 @@ namespace DarkFantasyGD.EditorTools
             const float window = 0.18f;
             const float halfAngle = 60f;
             Vector2 facing = Vector2.left;
-            // Dirección del atacante hacia Varen: el atacante está a la izquierda, así que apunta a la derecha.
+            // Dirección del atacante hacia March: el atacante está a la izquierda, así que apunta a la derecha.
             Vector2 fromFront = Vector2.right;
 
             Check("resolver: frontal dentro de ventana -> Deflected",

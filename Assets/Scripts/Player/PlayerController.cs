@@ -53,7 +53,7 @@ namespace DarkFantasyGD.Player
 
         public Health Health => health;
 
-        /// <summary>True una vez muerto Varen (estado Dead activo).</summary>
+        /// <summary>True una vez muerto March (estado Dead activo).</summary>
         public bool IsDead =>
             DeadState != null && _stateMachine != null && _stateMachine.CurrentState == DeadState;
 
@@ -77,7 +77,7 @@ namespace DarkFantasyGD.Player
         /// <summary>True mientras se puede lanzar un contraataque tras un parry exitoso.</summary>
         public bool IsCounterWindowOpen => Time.time <= _counterWindowEnd;
 
-        /// <summary>True mientras Varen está expuesto por un parry fallido.</summary>
+        /// <summary>True mientras March está expuesto por un parry fallido.</summary>
         public bool IsExposed =>
             ExposedState != null && _stateMachine != null && _stateMachine.CurrentState == ExposedState;
 

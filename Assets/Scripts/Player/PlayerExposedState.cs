@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DarkFantasyGD.Player
 {
     /// <summary>
-    /// Varen queda expuesto tras fallar un parry: no puede actuar mientras dura.
+    /// March queda expuesto tras fallar un parry: no puede actuar mientras dura.
     /// </summary>
     public sealed class PlayerExposedState : PlayerState
     {

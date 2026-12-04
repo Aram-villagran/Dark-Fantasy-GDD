@@ -335,7 +335,7 @@ namespace DarkFantasyGD.EditorTools
             strikesBefore = _strikeCount;
             yield return WaitUntil(() => _strikeCount > strikesBefore);
             Check("parry temprano: StrikeResolved Hit", _lastStrike == HitResult.Hit);
-            Check("parry temprano: Varen queda expuesto", _player.IsExposed);
+            Check("parry temprano: March queda expuesto", _player.IsExposed);
 
             // 5) 360 grados: el jugador pasa al lado opuesto del enemigo (tras acabar el knockback).
             yield return Wait(0.2f);
@@ -364,7 +364,7 @@ namespace DarkFantasyGD.EditorTools
             yield return WaitUntil(() => _strikeCount > strikesBefore);
             Check("esquiva fuera del cono: StrikeResolved Ignored", _lastStrike == HitResult.Ignored);
             Check("esquiva: el jugador no recibe golpe", _playerHitCount == playerHitsBefore);
-            Check("Varen sigue vivo tras los golpes", !_player.Health.IsDead);
+            Check("March sigue vivo tras los golpes", !_player.Health.IsDead);
         }
     }
 }

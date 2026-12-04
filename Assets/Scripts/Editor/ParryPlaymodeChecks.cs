@@ -260,7 +260,7 @@ namespace DarkFantasyGD.EditorTools
             _lastStrike = HitResult.Ignored;
             _attacker.StrikeNow();
             Check("golpe fuera de ventana devuelve Hit", _lastStrike == HitResult.Hit);
-            Check("Varen queda expuesto", _player.IsExposed);
+            Check("March queda expuesto", _player.IsExposed);
             Check("no se puede atacar expuesto", !_player.TryStartAttack());
             Check("no se puede parry expuesto", !_player.TryStartParry());
 
@@ -281,12 +281,12 @@ namespace DarkFantasyGD.EditorTools
             _lastStrike = HitResult.Ignored;
             _attacker.StrikeNow();
             Check("golpe por la espalda dentro de ventana devuelve Hit", _lastStrike == HitResult.Hit);
-            Check("Varen queda expuesto por dirección", _player.IsExposed);
+            Check("March queda expuesto por dirección", _player.IsExposed);
             yield return WaitUntil(() => !_player.IsExposed);
-            Check("Varen sigue vivo tras los golpes", !_player.Health.IsDead);
+            Check("March sigue vivo tras los golpes", !_player.Health.IsDead);
         }
 
-        /// <summary>Deja al enemigo a 1.4 a la izquierda de Varen, quieto y dentro del alcance del golpe.</summary>
+        /// <summary>Deja al enemigo a 1.4 a la izquierda de March, quieto y dentro del alcance del golpe.</summary>
         private static void PlaceAttackerLeftOfPlayer()
         {
             Rigidbody2D attackerBody = _attacker.GetComponent<Rigidbody2D>();

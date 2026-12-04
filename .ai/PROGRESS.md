@@ -128,7 +128,7 @@ Rama: `feat/player-movement-dash`.
 
 ### Escena de prueba única
 
-- `Assets/Scenes/Levels/TestLighting.unity` (en Build Settings) con: Varen (movimiento, dash, ataque, parry, vida), `Training_Dummy` (sin vida), `Training_Attacker` (enemigo de prueba con vida) y `Test_Restarter`.
+- `Assets/Scenes/Levels/TestLighting.unity` (en Build Settings) con: March (movimiento, dash, ataque, parry, vida), `Training_Dummy` (sin vida), `Training_Attacker` (enemigo de prueba con vida) y `Test_Restarter`.
 - Menús de preparación idempotentes: `DarkFantasyGD/Dev Setup/Setup Enemy Test` y luego `Setup Health Test`.
 - Checks: `DarkFantasyGD/Checks/{Attack, Parry, Parry (Play Mode), Enemy, Enemy (Play Mode), Health, Health (Play Mode)}`. Todos pasan en batchmode sin errores ni warnings.
 

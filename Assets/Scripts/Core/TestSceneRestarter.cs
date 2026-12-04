@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 namespace DarkFantasyGD.Core
 {
     /// <summary>
-    /// Reinicio placeholder de la escena de prueba: al morir Varen o el enemigo muestra un mensaje y
+    /// Reinicio placeholder de la escena de prueba: al morir March o el enemigo muestra un mensaje y
     /// recarga la escena tras un retardo. La tecla R reinicia en cualquier momento.
     /// </summary>
     [DisallowMultipleComponent]
@@ -96,7 +96,7 @@ namespace DarkFantasyGD.Core
 
         private void HandlePlayerDied()
         {
-            Schedule("Varen ha caído");
+            Schedule("March ha caído");
         }
 
         private void HandleEnemyDied()

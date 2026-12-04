@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DarkFantasyGD.Player
 {
     /// <summary>
-    /// Varen ha muerto: velocidad cero y sin input. Es un estado terminal (el reinicio recarga la escena).
+    /// March ha muerto: velocidad cero y sin input. Es un estado terminal (el reinicio recarga la escena).
     /// </summary>
     public sealed class PlayerDeadState : PlayerState
     {

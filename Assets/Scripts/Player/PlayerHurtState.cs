@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DarkFantasyGD.Player
 {
     /// <summary>
-    /// Varen recibe un golpe normal: knockback durante su duración, sin input, y luego vuelve a locomoción.
+    /// March recibe un golpe normal: knockback durante su duración, sin input, y luego vuelve a locomoción.
     /// </summary>
     public sealed class PlayerHurtState : PlayerState
     {

@@ -13,7 +13,7 @@ namespace DarkFantasyGD.EditorTools
 {
     /// <summary>
     /// Prueba en Play Mode de vida, i-frames, knockback, muerte y reinicio de escena.
-    /// Dos ciclos: (1) golpes sobre Varen hasta morir y recarga por el restarter; (2) matar al enemigo.
+    /// Dos ciclos: (1) golpes sobre March hasta morir y recarga por el restarter; (2) matar al enemigo.
     /// Misma infraestructura que <see cref="EnemyPlaymodeChecks"/>.
     /// </summary>
     public static class HealthPlaymodeChecks
@@ -231,7 +231,7 @@ namespace DarkFantasyGD.EditorTools
             return target.ReceiveHit(in hit);
         }
 
-        /// <summary>Coloca a Varen en el origen y al enemigo a su izquierda, ambos quietos.</summary>
+        /// <summary>Coloca a March en el origen y al enemigo a su izquierda, ambos quietos.</summary>
         private static void PlaceFighters()
         {
             Teleport(_player.Body, Vector2.zero);
@@ -305,13 +305,13 @@ namespace DarkFantasyGD.EditorTools
                 yield break;
             }
 
-            // El restarter queda apagado hasta el golpe final de Varen para no recargar la escena antes de tiempo.
+            // El restarter queda apagado hasta el golpe final de March para no recargar la escena antes de tiempo.
             _restarter.enabled = false;
             PlaceFighters();
             yield return WaitUntil(PlayerFree);
 
             float maxHealth = _player.Health.Max;
-            Check("Varen empieza con la vida completa", Mathf.Approximately(_player.Health.Current, maxHealth));
+            Check("March empieza con la vida completa", Mathf.Approximately(_player.Health.Current, maxHealth));
 
             // (a) Dos golpes en el mismo frame: el segundo cae en la invulnerabilidad.
             float damage = _attacker.Data.Damage;
@@ -322,14 +322,14 @@ namespace DarkFantasyGD.EditorTools
             Check("segundo golpe en el mismo frame: Ignored", second == HitResult.Ignored);
             Check("la vida baja una sola vez",
                 Mathf.Approximately(_player.Health.Current, maxHealth - damage));
-            Check("Varen pasa a PlayerHurtState", _player.CurrentState == _player.HurtState);
+            Check("March pasa a PlayerHurtState", _player.CurrentState == _player.HurtState);
 
-            // (b) Knockback de Varen: se aleja del atacante y vuelve a locomoción.
+            // (b) Knockback de March: se aleja del atacante y vuelve a locomoción.
             yield return WaitUntil(() => _player.CurrentState != _player.HurtState);
-            Check("tras el knockback Varen vuelve a locomoción", PlayerFree());
-            Check("Varen se aleja del atacante", Distance() > distanceBefore + 0.3f);
+            Check("tras el knockback March vuelve a locomoción", PlayerFree());
+            Check("March se aleja del atacante", Distance() > distanceBefore + 0.3f);
 
-            // (b) Knockback del enemigo: golpeado por el ataque real de Varen, se aleja sin cambiar de fase.
+            // (b) Knockback del enemigo: golpeado por el ataque real de March, se aleja sin cambiar de fase.
             yield return WaitUntil(() => !_player.Health.IsInvulnerable);
             PlaceFighters();
             yield return null;
@@ -339,13 +339,13 @@ namespace DarkFantasyGD.EditorTools
             Check("TryStartAttack del jugador", _player.TryStartAttack());
             yield return WaitUntil(() => _attacker.HitCount >= 1);
             yield return Wait(0.3f);
-            Check("el enemigo se aleja de Varen", Distance() > enemyDistanceBefore + 0.3f);
+            Check("el enemigo se aleja de March", Distance() > enemyDistanceBefore + 0.3f);
             Check("el enemigo conserva su fase", _attacker.CurrentPhase == phaseBefore);
             Check("el enemigo pierde vida",
                 Mathf.Approximately(_attacker.Health.Current, _attacker.Health.Max - _player.AttackData.Damage));
             yield return WaitUntil(PlayerFree);
 
-            // (d) Matar a Varen con golpes del enemigo, respetando los i-frames.
+            // (d) Matar a March con golpes del enemigo, respetando los i-frames.
             int guard = 0;
             while (!_player.Health.IsDead && guard++ < 20)
             {
@@ -362,16 +362,16 @@ namespace DarkFantasyGD.EditorTools
                 yield return null;
             }
 
-            Check("Varen muere", _player.Health.IsDead);
-            Check("Varen en PlayerDeadState", _player.IsDead && _player.CurrentState == _player.DeadState);
-            Check("Died de Varen se dispara una vez", _playerDiedCount == 1);
-            Check("vida de Varen a 0", Mathf.Approximately(_player.Health.Current, 0f));
+            Check("March muere", _player.Health.IsDead);
+            Check("March en PlayerDeadState", _player.IsDead && _player.CurrentState == _player.DeadState);
+            Check("Died de March se dispara una vez", _playerDiedCount == 1);
+            Check("vida de March a 0", Mathf.Approximately(_player.Health.Current, 0f));
             Check("muerto: TryStartAttack ignorado", !_player.TryStartAttack());
             Check("muerto: TryStartParry ignorado", !_player.TryStartParry());
             Check("muerto: ReceiveHit Ignored", SendHit(_player, damage, Vector2.right) == HitResult.Ignored);
             yield return Wait(0.2f);
             Check("muerto: velocidad cero", _player.Body.linearVelocity.sqrMagnitude < 0.0001f);
-            Check("Died de Varen sigue siendo uno", _playerDiedCount == 1);
+            Check("Died de March sigue siendo uno", _playerDiedCount == 1);
 
             // (e) El restarter recarga la escena: jugador y enemigo nuevos con vida completa.
             PlayerController oldPlayer = _player;
@@ -391,7 +391,7 @@ namespace DarkFantasyGD.EditorTools
 
             Check("jugador nuevo (no el anterior)", !ReferenceEquals(_player, oldPlayer) && oldPlayer == null);
             Check("enemigo nuevo (no el anterior)", !ReferenceEquals(_attacker, oldAttacker) && oldAttacker == null);
-            Check("Varen nuevo con vida completa",
+            Check("March nuevo con vida completa",
                 !_player.IsDead && Mathf.Approximately(_player.Health.Current, _player.Health.Max));
             Check("enemigo nuevo con vida completa",
                 Mathf.Approximately(_attacker.Health.Current, _attacker.Health.Max)
@@ -438,7 +438,7 @@ namespace DarkFantasyGD.EditorTools
             Check("enemigo muerto: HitCount no cambia", _attacker.HitCount == hitsBefore);
             yield return Wait(0.3f);
             Check("Died del enemigo sigue siendo uno", _enemyDiedCount == 1);
-            Check("Varen sigue vivo", !_player.Health.IsDead);
+            Check("March sigue vivo", !_player.Health.IsDead);
         }
     }
 }

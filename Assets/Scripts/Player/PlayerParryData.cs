@@ -24,7 +24,7 @@ namespace DarkFantasyGD.Player
         [SerializeField, Min(0f)] private float counterDamageMultiplier = 2f;
 
         [Header("Fallo")]
-        [Tooltip("Segundos que Varen queda expuesto (sin actuar) tras fallar un parry.")]
+        [Tooltip("Segundos que March queda expuesto (sin actuar) tras fallar un parry.")]
         [SerializeField, Min(0f)] private float exposedDuration = 0.6f;
 
         public float ParryWindow => parryWindow;
