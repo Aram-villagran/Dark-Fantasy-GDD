@@ -343,3 +343,104 @@ Todo en `KipData` (Point*), `CameraFollowData` y `Act1Data` (mercyHint*), con To
 ## Ajuste: escena inicial de Play (2026-12-05)
 
 - `Assets/Scripts/Editor/PlayModeStartScene.cs`: `[InitializeOnLoad]` que fija `EditorSceneManager.playModeStartScene` a `Assets/Scenes/Levels/Act1_Opening.unity`, de modo que Play arranca ahí aunque no haya escena abierta (al salir vuelve la escena abierta). Menú conmutable `DarkFantasyGD/Play desde Act1_Opening` (EditorPrefs `DarkFantasyGD.PlayFromAct1Opening`, activo por defecto). Si la escena no existe avisa una vez con `Debug.LogWarning`.
+
+## Reporte tester #1 — Acto I (2026-12-05)
+
+- **Commit probado:** 40e103a (limpio salvo `?? .claude/skills/tester/`, sin seguimiento)
+- **Unity:** cerrado (sin proceso `Unity.exe` y sin `Temp/UnityLockfile`). **Se pudo correr:** compilación, los 9 checks estáticos y los 7 de Play Mode en batchmode. **No se pudo correr:** nada quedó sin ejecutar, pero 5 de los 7 checks de Play Mode no llegan a probar nada por T-001.
+- **Árbol git antes / después:** igual (`?? .claude/skills/tester/`); el único cambio posterior es este reporte añadido a `.ai/PROGRESS.md`.
+- Logs en `C:\Users\aramv\AppData\Local\Temp\claude\a1157ec5267aedb4\0db77a24-6ebd-4f1b-8035-cfe3a77d0c15\scratchpad` (`build.log`, `<Clase>_<Metodo>.log` para los estáticos, `t1_<Clase>_<Metodo>.log` para los de Play Mode).
+
+### Qué probé
+
+| Prueba | Cómo | Resultado |
+|---|---|---|
+| Compilación | `dotnet build Assembly-CSharp-Editor.csproj` | PASS (0 errores; 116 avisos, todos CS0649) |
+| .cs fuera de csproj | `git ls-files` contra los csproj | Ninguno del juego (`Welcome2DScript.cs` está en `Unity.2D.Welcome.csproj`) |
+| Act1Checks | batchmode | PASS (66 PASS, Fallos: 0) |
+| Act1StoryChecks | batchmode | PASS (58 PASS, Fallos: 0) |
+| CameraFollowChecks | batchmode | PASS (25 PASS, Fallos: 0) |
+| CampChecks | batchmode | PASS (50 PASS, Fallos: 0) |
+| CombatChecks Attack / Parry / Enemy / Health | batchmode | PASS (10 / 11 / 17 / 16 PASS, Fallos: 0) |
+| MoralityChecks | batchmode | PASS (40 PASS, Fallos: 0) |
+| Act1 (Play Mode) | batchmode sin `-quit`, salida 0 | PASS (67 PASS, Fallos: 0) |
+| Act1 Story (Play Mode) | batchmode sin `-quit`, salida 0 | PASS (129 PASS, Fallos: 0) |
+| Camp (Play Mode) | batchmode sin `-quit`, salida 1 | FAIL (1 PASS, 1 FAIL): ver T-001 |
+| Parry / Enemy / Health (Play Mode) | batchmode sin `-quit`, salida 1 | FAIL (1 PASS, 1 FAIL cada uno): ver T-001 |
+| Morality (Play Mode) | batchmode sin `-quit`, salida 1 | FAIL (1 PASS, 1 FAIL): ver T-001 |
+| Consola | grep en todos los logs de prueba y en `Logs/Editor-prev.log` | Sin `error CS`, `NullReference`, `[SceneExit] Faltan...` ni `Missing` del proyecto. `Logs/Editor-prev.log` solo trae trazas de excepción del paquete `AiEditorToolsSdk` de Unity (no son del proyecto) |
+| Escenas del Acto I | lectura de los `.unity` (referencias a `{fileID: 0}` y componentes) | OK: ver abajo |
+| Build Settings / datos | `EditorBuildSettings.asset`, `DefaultAct1.asset`, `DefaultCampLoop.asset` | OK |
+| Flujo Kip → Camp → incursión → flashback → cierre | trazado por código | Cadena completa |
+
+**Escenas (lectura estática).**
+- Act1_Raid: ninguna referencia nula en componentes del proyecto. Kip tiene 5 `pointTargets`, `MercyHint` está en `Raid_Act1Director`, y `Raid_WeightyEnemy` y `Raid_FlashbackExit` se guardan inactivos (`m_IsActive: 0`), como espera `Act1RaidDirector.Start`. `Raid_FlashbackExit` tiene `loopData`, `playerBody` (Rigidbody2D `&401279056`), `session` y `fade`, y su `destination: 0` (Camp) con override es intencional según PROGRESS.
+- Referencias `{fileID: 0}` encontradas, todas opcionales y comprobadas con `!= null` en el código:
+  - `CameraFollow2D.companionTarget` (Act1_Opening) y `boundsRoot` (Camp, que usa el rectángulo de reserva).
+  - `PlayerController.radianceData`/`morality` (Flashback) y `mercyData`/`radianceData`/`morality` (Closing).
+  - `MoralityDebugPanel` en Camp y `BeggingVisual.attacker` en Closing.
+- Build Settings contiene las 6 escenas del acto más Boot y SampleScene. Camp (índice 3) va antes de Act1_Opening (índice 4) y los GUID coinciden con los `.meta`.
+- `PlayModeStartScene.ScenePath` = `Assets/Scenes/Levels/Act1_Opening.unity`, que existe.
+- `DefaultAct1` = Act1_Opening, Act1_Raid, Act1_Flashback y Act1_Closing; `DefaultCampLoop` = Camp y TestLighting. Todas están en Build Settings.
+
+**Flujo, por código.**
+1. Apertura: `Act1OpeningDirector.DeliverRoutine` llama a `EndRaidAlive`, `AdvanceAct1(OpeningDone)` y `MarkPendingOpeningArrival`, hace el fundido y carga `loopData.CampSceneName`.
+2. Visión: `FirstVision` llama a `AdvanceAct1(VisionSeen)`, solo si `Act1Step < VisionSeen && RaidsBegun == 0`.
+3. Salida del campamento: `Act1CampRouter.Apply` hace `SetSceneOverride(Act1_Raid)` mientras el paso no sea `Closed`; después hace `ClearSceneOverride`, y `SceneExit` (destination Raid) lleva a TestLighting.
+4. Incursión: en `Act1RaidDirector.Start` se llama a `BeginRaid` y a `SetSceneOverride(Act1_Flashback)`, y la salida y el enemigo con peso quedan ocultos.
+   - Al morir o ser perdonado el común se programa la aparición del enemigo con peso.
+   - `MercyResolved` llama a `RecordFirstWeightyOutcome` y `AdvanceAct1(WeightyDecided)` y activa la salida.
+   - Si muere sin decisión, se revive (`ReviveAfterUnresolvedDeath`).
+   - Si se recarga con el paso en `>= WeightyDecided`, la salida aparece directamente.
+5. Flashback: `FlashbackDirector.VictoryRoutine` llama a `AdvanceAct1(FlashbackDone)` y carga Act1_Closing (o Camp si no se puede cargar). Si March muere, se recarga su propia escena.
+6. Cierre: `Act1ClosingDirector` llama a `AdvanceAct1(Closed)` y carga Camp, y el router deja de redirigir.
+
+La cadena `NotStarted → OpeningDone → VisionSeen → WeightyDecided → FlashbackDone → Closed` no tiene pasos sin avance. `AdvanceAct1` solo impide retroceder; los saltos se permiten.
+
+### Hallazgos
+
+#### T-001 - `PlayModeStartScene` hace fallar 5 de los 7 checks de Play Mode (arrancan en Act1_Opening en lugar de en su escena)
+- **Qué pasó (evidencia):**
+  - En `t1_CampChecks_RunCampPlaymodeChecks.log`, línea 393: `Opening scene 'Assets/Scenes/Levels/Camp.unity'`. Línea 583: `Entering Playmode with Reload Domain disabled.` Línea 585: `Loaded scene 'Assets/Scenes/Levels/Act1_Opening.unity'`. Después: `[CampChecks] FAIL Camp cargado: sesión, datos, March, Kip, hoguera y llegada presentes` y `[CampChecks] Fallos (camp playmode): 1`.
+  - En `t1_CombatChecks_RunParryPlaymodeChecks.log` el check abre `TestLighting.unity` (línea 393) y Play carga `Act1_Opening.unity` (línea 585). Luego: `[CombatChecks] FAIL jugador y atacante presentes en Play Mode`.
+  - Mismo patrón en Enemy (`FAIL jugador y enemigo presentes en Play Mode`), Health (`FAIL jugador, enemigo, vidas y restarter presentes`) y Morality (`FAIL jugador, enemigo, moralidad y cámara lenta presentes`).
+  - Antes del commit c99f8b4 (15:20), los logs `v11_*Playmode*.log` de las 14:09–14:21 en el mismo scratchpad daban Fallos: 0 en los 7. En `v11_RunCampPlaymodeChecks.log` no hay carga de Act1_Opening al entrar en Play.
+  - Causa, leída en el código:
+    - `PlayModeStartScene.cs:31`: `EditorPrefs.GetBool(PrefKey, true)` (activo por defecto).
+    - `PlayModeStartScene.cs:70`: `EditorSceneManager.playModeStartScene = scene;`.
+    - Los checks abren su escena con `EditorSceneManager.OpenScene(...)` (por ejemplo `CampPlaymodeChecks.cs:60` y `ParryPlaymodeChecks.cs:44`) y luego llaman a `EditorApplication.EnterPlaymode()` (`CampPlaymodeChecks.cs:93`). Su `Sequence()` busca objetos en `SceneManager.GetActiveScene()` sin cargar antes su escena (`CampPlaymodeChecks.cs:343`, `ParryPlaymodeChecks.cs:206`), y Act1_Opening no tiene PlayerController, TrainingAttacker ni Campfire.
+  - Act1 (Play Mode) pasa porque su escena es justo Act1_Opening. Act1 Story (Play Mode) pasa porque su primer caso carga Act1_Raid con `SceneManager.LoadScene` (`Act1StoryPlaymodeChecks.cs:450`).
+- **Pasos para reproducir:**
+  1. Con `DarkFantasyGD/Play desde Act1_Opening` activo (valor por defecto) y Unity cerrado, ejecutar `Unity.exe -batchmode -projectPath C:/Users/aramv/DarkFantasyGD -executeMethod DarkFantasyGD.EditorTools.CampChecks.RunCampPlaymodeChecks -logFile <log>`.
+  2. Ver en el log `Loaded scene '.../Act1_Opening.unity'` tras `Entering Playmode`, el FAIL de "Camp cargado" y el código de salida 1.
+  3. Lo mismo con `CombatChecks.RunParryPlaymodeChecks`, `RunEnemyPlaymodeChecks`, `RunHealthPlaymodeChecks` y `MoralityChecks.RunMoralityPlaymodeChecks`.
+- **Esperado vs obtenido:** se esperaba que cada check entrara en Play en la escena que abre (Camp o TestLighting) y pasara como en v11. Se obtiene que Play arranca en Act1_Opening, el primer check de presencia falla, la secuencia se corta con `yield break` y no se prueba nada más (Camp, combate, vida y moral quedan sin regresión en Play Mode).
+- **Severidad:** Alta (la suite automática de Play Mode no hace lo que dice; el juego en sí no se ve afectado).
+- **Tipo:** Bloqueo (impide parte de la prueba).
+- **Archivo o escena sospechosa:** `Assets/Scripts/Editor/PlayModeStartScene.cs:70`, junto con los `Begin()` y `Sequence()` de `CampPlaymodeChecks`, `ParryPlaymodeChecks`, `EnemyPlaymodeChecks`, `HealthPlaymodeChecks` y `MoralityPlaymodeChecks`. Desde el menú, con el editor abierto, por código ocurre lo mismo (misma llamada a `EnterPlaymode` con la preferencia por defecto), pero no lo verifiqué en interactivo.
+
+#### T-002 - PROGRESS dice que los checks de Play Mode no corren en batchmode, pero sí corren
+- **Qué pasó (evidencia):** `.ai/PROGRESS.md` (Tarea 4, Verificación) dice: "Los checks de Play Mode no se ejecutan en batchmode". Hoy `Act1Checks.RunAct1PlaymodeChecks` y `Act1StoryChecks.RunAct1StoryPlaymodeChecks` terminaron solos en batchmode sin `-quit`, con código 0 y `Fallos (... playmode): 0`. Los otros 5 terminaron con código 1 por T-001, no por el batchmode.
+- **Pasos para reproducir:** ejecutar cualquier `Run...PlaymodeChecks` en batchmode sin `-quit`, como en T-001.
+- **Esperado vs obtenido:** se esperaba que la nota coincidiera con el comportamiento real; obtenido: la nota es inexacta y puede llevar a no correr la suite de Play Mode.
+- **Severidad:** Baja.
+- **Tipo:** Pulido (documentación).
+
+### No verificado / requiere prueba humana
+- Checks de Play Mode Camp, Parry, Enemy, Health y Morality en HEAD. Motivo: T-001 los corta en el primer check. Habría que repetirlos con `DarkFantasyGD/Play desde Act1_Opening` desmarcado (no cambié la preferencia).
+- Comportamiento desde el menú con el editor abierto: no se ejecutó en interactivo.
+- Solo se ven jugando:
+  - sensación de la cámara que sigue (suavizado, límites) en las cinco escenas;
+  - legibilidad y tiempo en pantalla del aviso de piedad;
+  - si el gesto de Kip al señalar se nota y no estorba, y el cooldown;
+  - peso del parry perfecto y del revivir del enemigo con peso;
+  - ritmo de la visión de Tessa, del flashback y del cierre;
+  - claridad visual de las marcas pálidas y de Malen.
+- Visión de Tessa: si el jugador sale de Camp antes de que salte, `FirstVision` ya no aparece (`RaidsBegun == 0`) y el acto pasa de `OpeningDone` a `WeightyDecided`. Por código es intencional (`CaseNoVisionAfterRaid`), pero hay que confirmar en juego que no se salta sin querer.
+
+### Sospechas
+- `CampPlaymodeChecks.cs:29` y `Act1PlaymodeChecks.cs:32` fijan `RaidSceneName = "TestLighting"` como constante, en lugar de leer `CampLoopData.RaidSceneName`. Hoy coinciden (`DefaultCampLoop.asset`: `raidSceneName: TestLighting`) y en v11 `CampPlaymodeChecks` pasaba con TestLighting, así que no hay fallo observado. Si se cambia la escena de incursión en los datos, esas esperas (`CampPlaymodeChecks.cs:510`, `:669`) fallarían por tiempo. Para confirmarlo habría que cambiar el dato y repetir (fuera del alcance del tester).
+- `PlayModeStartScene` también se aplica en batchmode y en cualquier entrada en Play de una herramienta. Otros flujos de editor que abran una escena y entren en Play se verían igual de afectados. Solo lo comprobé con los 7 checks.
+
+### Resumen
+2 hallazgos (1 de bloqueo de la prueba, 1 de pulido); el peor es Alta (T-001: `PlayModeStartScene` deja sin efecto 5 de los 7 checks de Play Mode). Compilación, 9/9 estáticos y Act1 y Act1 Story de Play Mode pasan. Quedan sin probar Camp, Parry, Enemy, Health y Morality en Play Mode, y todo lo que es sensación de juego.
