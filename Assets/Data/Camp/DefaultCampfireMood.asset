@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6cadd5db1372da74487738a3d1d4090d, type: 3}
+  m_Name: DefaultCampfireMood
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Camp.CampfireMoodData
+  moods:
+  - level: 1
+    flameScale: 0.15
+    flameColor: {r: 0.55, g: 0.35, b: 0.25, a: 0.6}
+    emberColor: {r: 0.35, g: 0.3, b: 0.3, a: 1}
+    lightIntensity: 0.12
+    lightOuterRadius: 2.2
+    lightColor: {r: 0.6, g: 0.4, b: 0.3, a: 1}
+    flickerAmplitude: 0.05
+    flickerSpeed: 1.5
+    ambientColor: {r: 0.1, g: 0.11, b: 0.16, a: 1}
+    ambientIntensity: 0.18
+    paleSparks: 1
+    paleSparkInterval: 3.5
+    paleSparkColor: {r: 0.85, g: 0.88, b: 0.95, a: 0.8}
+    paleSparkLifetime: 1.4
+  - level: 2
+    flameScale: 0.45
+    flameColor: {r: 0.85, g: 0.5, b: 0.3, a: 0.9}
+    emberColor: {r: 0.5, g: 0.3, b: 0.25, a: 1}
+    lightIntensity: 0.45
+    lightOuterRadius: 3.6
+    lightColor: {r: 0.9, g: 0.6, b: 0.4, a: 1}
+    flickerAmplitude: 0.1
+    flickerSpeed: 2
+    ambientColor: {r: 0.14, g: 0.15, b: 0.22, a: 1}
+    ambientIntensity: 0.28
+    paleSparks: 0
+    paleSparkInterval: 0
+    paleSparkColor: {r: 0, g: 0, b: 0, a: 0}
+    paleSparkLifetime: 0
+  - level: 3
+    flameScale: 0.7
+    flameColor: {r: 1, g: 0.6, b: 0.25, a: 1}
+    emberColor: {r: 0.7, g: 0.35, b: 0.2, a: 1}
+    lightIntensity: 0.8
+    lightOuterRadius: 4.6
+    lightColor: {r: 1, g: 0.65, b: 0.35, a: 1}
+    flickerAmplitude: 0.14
+    flickerSpeed: 2.5
+    ambientColor: {r: 0.2, g: 0.18, b: 0.22, a: 1}
+    ambientIntensity: 0.4
+    paleSparks: 0
+    paleSparkInterval: 0
+    paleSparkColor: {r: 0, g: 0, b: 0, a: 0}
+    paleSparkLifetime: 0
+  - level: 4
+    flameScale: 0.9
+    flameColor: {r: 1, g: 0.7, b: 0.3, a: 1}
+    emberColor: {r: 0.9, g: 0.45, b: 0.2, a: 1}
+    lightIntensity: 1.1
+    lightOuterRadius: 5.6
+    lightColor: {r: 1, g: 0.72, b: 0.4, a: 1}
+    flickerAmplitude: 0.16
+    flickerSpeed: 2.8
+    ambientColor: {r: 0.28, g: 0.22, b: 0.2, a: 1}
+    ambientIntensity: 0.55
+    paleSparks: 0
+    paleSparkInterval: 0
+    paleSparkColor: {r: 0, g: 0, b: 0, a: 0}
+    paleSparkLifetime: 0
+  - level: 5
+    flameScale: 1.2
+    flameColor: {r: 1, g: 0.82, b: 0.35, a: 1}
+    emberColor: {r: 1, g: 0.6, b: 0.2, a: 1}
+    lightIntensity: 1.5
+    lightOuterRadius: 7
+    lightColor: {r: 1, g: 0.8, b: 0.45, a: 1}
+    flickerAmplitude: 0.18
+    flickerSpeed: 3
+    ambientColor: {r: 0.4, g: 0.3, b: 0.2, a: 1}
+    ambientIntensity: 0.7
+    paleSparks: 0
+    paleSparkInterval: 0
+    paleSparkColor: {r: 0, g: 0, b: 0, a: 0}
+    paleSparkLifetime: 0
+  transitionDuration: 2

@@ -190,3 +190,45 @@ Rama: `feat/player-movement-dash`.
 - Los valores de enemigos comunes (±1 con tope neto 5 por incursión) son una **propuesta**: en el GDD siguen PENDIENTES. Los de enemigos con peso (+8 / −15) salen de la tabla aprobada.
 - La embestida del dash depende de que `radianceData` esté asignado (sonda en `PlayerRadianceData`).
 - `WeightyMercySlowMotion` usa una lista manual de enemigos hasta que exista un registro de enemigos.
+
+## Campamento — Tarea 2 (2026-12-05)
+
+### Qué se hizo
+
+- **Estado de sesión (sin guardado permanente)**: `Core/RunSession` (ScriptableObject con estado `[NonSerialized]`, reinicio por época en cada Play), `Core/CampLoopData`, `Core/ScrapCollector`, `Core/ScreenFadePlaceholder`, `Core/SceneExit`. `PlayerMorality` acepta una `session` opcional y la moral persiste entre escenas.
+- **March tendido y arrastrado**: `PlayerDownedState` + `PlayerController.EnterDowned/IsDowned/RecoveredFromDowned` y `SetCarried/MoveCarried` (el rescate lo mueve desde fuera con el Rigidbody2D kinematic).
+- **Kip** (`Companion/`): `KipData`, `KipCompanion` (Follow, Hide, Scavenge, React, Rescue). Nunca ataca ni es dañable. `Combat/ICombatThreat` (lo implementa `TrainingAttacker`) le dice cuándo hay combate.
+- **Incursión** (`Raid/`): `ScrapPickup`, `RaidDirector`, `RaidDeathLoop` (muerte, arrastre, fundido, pérdida de chatarra, carga de Camp).
+- **Campamento** (`Camp/`): `CampfireMood`/`CampfireMoodData`, `Campfire` (hoguera según la moral, chispas pálidas puntuales en el nivel 1), `CampArrival` (apertura y rescate).
+- **Herramientas**: `Editor/DevSetupCamp.cs` (parte de `DevSetup`, ahora `partial`): menús `DarkFantasyGD/Setup Camp Scene` y `DarkFantasyGD/Setup Camp Loop (TestLighting)`, idempotentes. Sprites placeholder generados en `Assets/Art/Placeholders/` (cuadrado y círculo blancos; más limpio que tintar `TestCharacter`). Checks: `Editor/CampChecks.cs` (`RunCampChecks`, `RunCampPlaymodeChecks`) y `Editor/CampPlaymodeChecks.cs`.
+- **Assets creados por DevSetup**: `Assets/Data/Session/RunSession.asset`, `Assets/Data/Camp/{DefaultCampLoop,DefaultCampfireMood}.asset`, `Assets/Data/Companion/DefaultKip.asset`, escena `Assets/Scenes/Levels/Camp.unity` (en Build Settings, al final).
+- `TestSceneRestarter.reloadOnPlayerDeath` (por defecto true; false en TestLighting porque la muerte la gestiona `RaidDeathLoop`). `HealthPlaymodeChecks` lo restituye a true y apaga `RaidDeathLoop` para seguir probando el reinicio clásico.
+
+### Cómo probarlo en Unity
+
+1. Menús en este orden: `Setup Enemy Test`, `Setup Health Test`, `Setup Morality Test`, `Setup Camp Scene`, `Setup Camp Loop (TestLighting)`.
+2. Abrir `Camp` y pulsar Play: March aparece tendido en el refugio con Kip al lado (imagen de apertura) y se levanta al cabo de unos segundos o al pulsar movimiento pasado el mínimo.
+3. Teclas del panel de moral (1 a 5 = -80, -40, 0, 40, 80): la hoguera cambia de tamaño, color y luz (dorada y grande en 5; casi cenizas con chispas pálidas puntuales en 1).
+4. Salir a la incursión por el marcador verde del borde derecho. En TestLighting: Kip se esconde cuando el enemigo se engancha, reacciona al rematar o perdonar y recoge las 4 chatarras; el contador aparece abajo a la izquierda.
+5. Morir: Kip llega, arrastra a March hacia la izquierda, fundido a negro y vuelta a Camp con el mensaje "Kip te trajo de vuelta al refugio. Perdiste X de chatarra." La moral se conserva.
+6. Salir vivo: marcador naranja del borde izquierdo de TestLighting; la chatarra pasa entera al campamento.
+7. Checks: `DarkFantasyGD/Checks/Camp` y `Camp (Play Mode)`.
+
+### Valores PROPUESTA o PENDIENTE en el GDD
+
+- Fracción de chatarra perdida al morir (`deathLossFraction` = 0.5): PROPUESTA.
+- Reacciones de Kip a rematar y perdonar (tintes, retroceso, temblor, acercamiento, multiplicador con peso): placeholder visual, PENDIENTES.
+- Valores de la hoguera por nivel (escala, colores, luz, parpadeo, ambiente, chispas): derivados del GDD v1.7 pero sin cerrar; PENDIENTES de arte.
+- Duraciones de despertar, arrastre y fundido: PROPUESTA.
+
+### Deuda técnica
+
+- No hay cámara que siga: Camp y TestLighting usan cámara fija de tamaño 6.
+- La chatarra es un contador placeholder (no es inventario).
+- El progreso de historia no existe aún, así que no hay nada que conservar salvo la moral.
+- Con R o al morir el enemigo, TestLighting se recarga y las pickups reaparecen (el estado de recogida no se guarda).
+- Ciclo conceptual de namespaces entre `Companion` y `Raid` (Kip conoce `ScrapPickup`; `RaidDeathLoop` conoce `KipCompanion`). No hay asmdefs, así que compila; conviene romperlo con una interfaz si se añaden asmdefs.
+- Hook futuro del rescate (tardar más, dejarlo en el suelo según el estado): solo hay un comentario en `RaidDeathLoop`, sin implementar.
+- Pendientes de Kip: "señala cosas" y "duerme lejos si March es despiadado".
+- `CampLoopData` vive en `Core` (no en `Camp`) para que `Raid` no dependa de `Camp`.
+- `RunSession` tiene un contador estático de época (único estado estático de gameplay permitido), justificado en el código.

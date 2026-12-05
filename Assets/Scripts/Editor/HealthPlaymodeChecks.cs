@@ -289,6 +289,34 @@ namespace DarkFantasyGD.EditorTools
 
                 _attacker.AutoAttack = false;
             }
+
+            UseClassicRestart();
+        }
+
+        /// <summary>
+        /// En TestLighting la muerte de March la gestiona RaidDeathLoop (rescate de Kip y carga de Camp).
+        /// Este check prueba el reinicio clásico por recarga de escena, así que lo restituye y apaga el bucle.
+        /// </summary>
+        private static void UseClassicRestart()
+        {
+            if (_restarter != null)
+            {
+                SerializedObject so = new SerializedObject(_restarter);
+                SerializedProperty reload = so.FindProperty("reloadOnPlayerDeath");
+                if (reload != null)
+                {
+                    reload.boolValue = true;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
+
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                foreach (DarkFantasyGD.Raid.RaidDeathLoop loop in root.GetComponentsInChildren<DarkFantasyGD.Raid.RaidDeathLoop>(true))
+                {
+                    loop.enabled = false;
+                }
+            }
         }
 
         private static IEnumerator Sequence()

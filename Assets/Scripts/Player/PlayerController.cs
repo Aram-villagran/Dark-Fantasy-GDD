@@ -78,6 +78,7 @@ namespace DarkFantasyGD.Player
         public PlayerExposedState ExposedState { get; private set; }
         public PlayerHurtState HurtState { get; private set; }
         public PlayerDeadState DeadState { get; private set; }
+        public PlayerDownedState DownedState { get; private set; }
         public PlayerExecuteState ExecuteState { get; private set; }
         public PlayerSpareState SpareState { get; private set; }
 
@@ -86,6 +87,16 @@ namespace DarkFantasyGD.Player
         /// <summary>True una vez muerto March (estado Dead activo).</summary>
         public bool IsDead =>
             DeadState != null && _stateMachine != null && _stateMachine.CurrentState == DeadState;
+
+        /// <summary>True mientras March está tendido (llegada al refugio).</summary>
+        public bool IsDowned =>
+            DownedState != null && _stateMachine != null && _stateMachine.CurrentState == DownedState;
+
+        /// <summary>True mientras un agente externo (Kip) arrastra el cuerpo de March.</summary>
+        public bool IsCarried { get; private set; }
+
+        /// <summary>Se dispara cuando March se levanta del estado tendido (por tiempo o por input).</summary>
+        public event Action RecoveredFromDowned;
 
         /// <summary>Estado actual de la máquina de estados (solo lectura, para feedback y checks).</summary>
         public PlayerState CurrentState => _stateMachine?.CurrentState;
@@ -161,6 +172,7 @@ namespace DarkFantasyGD.Player
             DashState = new PlayerDashState(this);
             HurtState = new PlayerHurtState(this);
             DeadState = new PlayerDeadState(this);
+            DownedState = new PlayerDownedState(this);
             ExecuteState = new PlayerExecuteState(this);
             SpareState = new PlayerSpareState(this);
 
@@ -322,7 +334,7 @@ namespace DarkFantasyGD.Player
         /// </summary>
         public HitResult ReceiveHit(in HitInfo hit)
         {
-            if (_stateMachine == null || IsInvulnerable)
+            if (_stateMachine == null || IsInvulnerable || IsDowned)
             {
                 return HitResult.Ignored;
             }
@@ -407,6 +419,71 @@ namespace DarkFantasyGD.Player
             }
         }
 
+        /// <summary>
+        /// Deja a March tendido: sin acciones y con el visual girado 90 grados. Sale a Idle al vencer
+        /// <paramref name="duration"/> o antes si se pulsa movimiento pasados <paramref name="minBeforeInput"/> segundos.
+        /// No hace nada si March está muerto.
+        /// </summary>
+        public void EnterDowned(float duration, float minBeforeInput = 0f)
+        {
+            if (_stateMachine == null || IsDead)
+            {
+                return;
+            }
+
+            _executeHoldArmed = false;
+            _radianceCharging = false;
+            DownedState.Configure(duration, minBeforeInput);
+            _stateMachine.ChangeState(DownedState);
+        }
+
+        internal void CompleteDowned()
+        {
+            if (!IsDowned)
+            {
+                return;
+            }
+
+            // Al ir a Idle/Move, DownedState.Exit restaura el visual.
+            ReturnToLocomotion();
+            RecoveredFromDowned?.Invoke();
+        }
+
+        internal void SetDownedVisual(bool downed)
+        {
+            if (spriteRenderer != null)
+            {
+                // Solo gira el visual: el Rigidbody2D mantiene FreezeRotation.
+                spriteRenderer.transform.localRotation = downed ? Quaternion.Euler(0f, 0f, 90f) : Quaternion.identity;
+            }
+        }
+
+        /// <summary>
+        /// Arrastre desde fuera (rescate de Kip). Enfoque: mientras está arrastrado el Rigidbody2D pasa a
+        /// Kinematic y quien arrastra lo mueve con <see cref="MoveCarried"/>; DeadState sigue fijando velocidad 0,
+        /// lo que no afecta a un cuerpo kinematic movido por MovePosition. Al soltar vuelve a Dynamic.
+        /// </summary>
+        public void SetCarried(bool carried)
+        {
+            if (_body == null || IsCarried == carried)
+            {
+                return;
+            }
+
+            IsCarried = carried;
+            _body.linearVelocity = Vector2.zero;
+            _body.bodyType = carried ? RigidbodyType2D.Kinematic : RigidbodyType2D.Dynamic;
+        }
+
+        /// <summary>Mueve el cuerpo arrastrado a una posición (solo tiene efecto mientras IsCarried).</summary>
+        public void MoveCarried(Vector2 position)
+        {
+            if (_body != null && IsCarried)
+            {
+                _body.MovePosition(position);
+            }
+        }
+
         private void HandleDied()
         {
             _knockbackEndTime = float.NegativeInfinity;
@@ -487,7 +564,7 @@ namespace DarkFantasyGD.Player
 
         private void HandleDashPressed()
         {
-            if (_stateMachine == null || _stateMachine.CurrentState == DashState || IsDead)
+            if (_stateMachine == null || _stateMachine.CurrentState == DashState || IsDead || IsDowned)
             {
                 return;
             }
@@ -509,6 +586,11 @@ namespace DarkFantasyGD.Player
 
         private void HandleAttackPressed()
         {
+            if (IsDowned)
+            {
+                return;
+            }
+
             if (mercyData != null)
             {
                 _executeHoldArmed = true;
@@ -520,7 +602,7 @@ namespace DarkFantasyGD.Player
 
         private void HandleRadiancePressed()
         {
-            if (radianceData == null)
+            if (radianceData == null || IsDowned || IsDead)
             {
                 return;
             }
@@ -544,7 +626,7 @@ namespace DarkFantasyGD.Player
             }
 
             _radianceCharging = false;
-            if (radianceData == null)
+            if (radianceData == null || IsDowned || IsDead)
             {
                 return;
             }

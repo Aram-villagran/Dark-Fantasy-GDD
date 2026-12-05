@@ -1,5 +1,6 @@
 using System;
 using DarkFantasyGD.Combat;
+using DarkFantasyGD.Core;
 using UnityEngine;
 
 namespace DarkFantasyGD.Morality
@@ -9,6 +10,8 @@ namespace DarkFantasyGD.Morality
     {
         [SerializeField] private MoralityData moralityData;
         [SerializeField] private MoralStyleData styleData;
+        [Tooltip("Opcional: si existe, la moral persiste entre escenas durante la sesión de juego.")]
+        [SerializeField] private RunSession session;
 
         private MoralityMeter _meter;
 
@@ -31,7 +34,23 @@ namespace DarkFantasyGD.Morality
             if (moralityData == null) return;
 
             _meter = new MoralityMeter(moralityData);
+
+            // Persistencia de sesión: se aplica antes de suscribir nada, así no dispara eventos.
+            // SetValue NO toca RaidCommonNet: el presupuesto de comunes de la incursión solo lo reinicia BeginRaid().
+            if (session != null)
+            {
+                if (session.TryGetMorality(out int stored))
+                {
+                    _meter.SetValue(stored);
+                }
+                else
+                {
+                    session.StoreMorality(_meter.Value);
+                }
+            }
+
             _meter.ValueChanged += OnMeterValueChanged;
+            _meter.ValueChanged += OnMeterValueStore;
             _meter.LevelChanged += OnMeterLevelChanged;
             _meter.DecisionApplied += OnMeterDecisionApplied;
         }
@@ -40,6 +59,7 @@ namespace DarkFantasyGD.Morality
         {
             if (_meter == null) return;
             _meter.ValueChanged -= OnMeterValueChanged;
+            _meter.ValueChanged -= OnMeterValueStore;
             _meter.LevelChanged -= OnMeterLevelChanged;
             _meter.DecisionApplied -= OnMeterDecisionApplied;
         }
@@ -60,6 +80,11 @@ namespace DarkFantasyGD.Morality
         public void SetValueForDebug(int value)
         {
             if (_meter != null) _meter.SetValue(value);
+        }
+
+        private void OnMeterValueStore(int previous, int current)
+        {
+            if (session != null) session.StoreMorality(current);
         }
 
         private void OnMeterValueChanged(int previous, int current) => ValueChanged?.Invoke(previous, current);

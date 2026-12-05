@@ -18,6 +18,8 @@ namespace DarkFantasyGD.Core
 
         [Header("Reinicio")]
         [SerializeField, Min(0f)] private float restartDelay = 2.5f;
+        [Tooltip("Si es false, la muerte del jugador no programa recarga (la gestiona RaidDeathLoop).")]
+        [SerializeField] private bool reloadOnPlayerDeath = true;
 
         private InputAction _restartAction;
         private string _message;
@@ -96,6 +98,11 @@ namespace DarkFantasyGD.Core
 
         private void HandlePlayerDied()
         {
+            if (!reloadOnPlayerDeath)
+            {
+                return;
+            }
+
             Schedule("March ha caído");
         }
 

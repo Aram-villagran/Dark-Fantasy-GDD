@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace DarkFantasyGD.EditorTools
 {
-    public static class DevSetup
+    public static partial class DevSetup
     {
         public const string CharacterPng = "Assets/Art/Characters/TestCharacter.png";
         public const string LevelsFolder = "Assets/Scenes/Levels";

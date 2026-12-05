@@ -11,7 +11,7 @@ namespace DarkFantasyGD.Combat
     /// </summary>
     [RequireComponent(typeof(Collider2D), typeof(Rigidbody2D))]
     [DisallowMultipleComponent]
-    public sealed class TrainingAttacker : MonoBehaviour, IDamageable, IMercyTarget
+    public sealed class TrainingAttacker : MonoBehaviour, IDamageable, IMercyTarget, ICombatThreat
     {
         public enum Phase
         {
@@ -82,6 +82,13 @@ namespace DarkFantasyGD.Combat
 
         /// <summary>True si el enemigo ha muerto (fase Dead).</summary>
         public bool IsDead => _phase == Phase.Dead;
+
+        /// <summary>Enganchado en combate: Approach, Telegraph, Recover o Stunned (no Idle, Dead ni Spared).</summary>
+        public bool IsEngaged =>
+            _phase == Phase.Approach || _phase == Phase.Telegraph || _phase == Phase.Recover || _phase == Phase.Stunned;
+
+        /// <summary>Posición actual del enemigo (ICombatThreat).</summary>
+        public Vector2 Position => transform.position;
 
         /// <summary>Dirección bloqueada del último aviso/golpe (enemigo hacia objetivo).</summary>
         public Vector2 LockedDirection => _lockedDirection;

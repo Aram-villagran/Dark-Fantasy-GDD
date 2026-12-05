@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f881e3bd9fb79794f84be0acd4f49db9, type: 3}
+  m_Name: DefaultKip
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Companion.KipData
+  followDistance: 1.6
+  followTolerance: 0.4
+  moveSpeed: 3.5
+  catchUpSpeed: 6.5
+  catchUpDistance: 4
+  teleportDistance: 12
+  combatAwarenessRadius: 7
+  hideDistance: 2.6
+  hideSpeed: 5.5
+  hideReturnDelay: 1.2
+  hideScale: 0.75
+  hideTint: {r: 0.5, g: 0.5, b: 0.55, a: 1}
+  scavengeRadius: 5
+  scavengePickupDistance: 0.25
+  executeDuration: 1.1
+  executeTint: {r: 0.55, g: 0.65, b: 0.9, a: 1}
+  executeRecoil: 1
+  executeShake: 0.06
+  spareDuration: 1.1
+  spareTint: {r: 1, g: 0.85, b: 0.55, a: 1}
+  spareApproach: 0.8
+  spareMinDistance: 0.9
+  weightyMultiplier: 1.6
+  reactSpeed: 4
+  dragSpeed: 1.8
+  dragHoldDistance: 0.9
+  visualLerpSpeed: 8
