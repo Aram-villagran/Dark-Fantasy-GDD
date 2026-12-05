@@ -1,6 +1,6 @@
 # PROGRESS.md — Estado real del proyecto
 
-> Última actualización: 2026-12-03 (ver "Cierre de sesión 2026-12-03" al final)
+> Última actualización: 2026-12-05 (ver "Moralidad en combate — Tarea 1" al final)
 > Motor: Unity 6 (`6000.6.0f1`), URP 2D, C#
 
 ## Resumen
@@ -164,3 +164,29 @@ Rama: `feat/player-movement-dash`.
 - No hay remoto configurado.
 - Merge a `main` bloqueado hasta que el humano pruebe en Unity y apruebe (AGENTS.md §5).
 - Inventario, moralidad, guardado e interfaz final siguen fuera de alcance.
+
+## Moralidad en combate — Tarea 1 (2026-12-05, sin commitear)
+
+### Qué existe
+
+- **Núcleo (`Assets/Scripts/Morality/`)**: `MoralityMeter` (lógica pura, −100..+100, 5 niveles), `MoralityData`, `MoralStyleProfile`/`MoralStyleData` (un perfil de estilo por nivel), `PlayerMorality`, `WeightyMercySlowMotion` (cámara lenta 1 s sin pausa en enemigos con peso) y `MoralityDebugPanel` (solo depuración, OnGUI).
+- **Combate**: tras un parry perfecto el enemigo queda aturdido (`IMercyTarget`). Rematar = mantener ATAQUE (`executeHoldTime`, tiempo no escalado); perdonar = PARRY cerca del aturdido (empujón, fase `Spared`). Sin decisión, el enemigo se recupera y la moral no cambia. `Health.Kill` y `Health.ApplyDirectDamage` nuevos.
+- **Estilo por nivel (no potencia)**: multiplicadores de daño infligido y recibido, forma del dash (duración, embestida e invulnerabilidad extra) y Resplandor (poder, autodaño; el nivel 3 lo modula manteniendo el botón). `moveSpeed`, aceleración y velocidad del dash no cambian.
+- **Datos (ScriptableObject)**: `Assets/Data/Morality/{DefaultMorality,DefaultMoralStyle}.asset`, `Assets/Data/Player/{DefaultPlayerMercy,DefaultPlayerRadiance}.asset`, `Assets/Data/Combat/WeightyTrainingAttacker.asset`.
+- **Placeholders**: `MercyPromptPlaceholder` (avisos OnGUI sobre el enemigo con peso), `RadianceBurstPlaceholder` (anillo), tintes del Resplandor y del autodaño.
+
+### Cómo probarlo
+
+1. Menús en este orden: `Dev Setup/Setup Enemy Test`, `Setup Health Test`, `Setup Morality Test` (idempotente).
+2. Controles: mantener ATAQUE sobre un aturdido para rematar; PARRY cerca del aturdido para perdonar; Q / L / botón central del ratón para el Resplandor (nivel 3: mantener = más fuerte); panel de depuración, teclas 1 a 5 fijan la moral (−80, −40, 0, 40, 80), 6 nueva incursión, 7 enemigo común/con peso, 8 reinicia el enemigo.
+3. Checks: `DarkFantasyGD/Checks/Morality` y `Morality (Play Mode)`.
+
+### Pendientes
+
+- Incursión real (hoy `BeginRaid` solo se llama desde el panel).
+- Guardado de la moral.
+- Interfaz final (avisos, panel y feedback son placeholders OnGUI).
+- Resplandor definitivo (hoy un pulso en área con anillo placeholder).
+- Los valores de enemigos comunes (±1 con tope neto 5 por incursión) son una **propuesta**: en el GDD siguen PENDIENTES. Los de enemigos con peso (+8 / −15) salen de la tabla aprobada.
+- La embestida del dash depende de que `radianceData` esté asignado (sonda en `PlayerRadianceData`).
+- `WeightyMercySlowMotion` usa una lista manual de enemigos hasta que exista un registro de enemigos.

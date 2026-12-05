@@ -61,6 +61,41 @@ namespace DarkFantasyGD.Combat
             return true;
         }
 
+        /// <summary>Pone la vida a 0 aunque haya invulnerabilidad. No hace nada si ya está muerto.</summary>
+        public void Kill()
+        {
+            if (!_initialized || IsDead)
+            {
+                return;
+            }
+
+            _current = 0f;
+            Changed?.Invoke(_current, data.MaxHealth);
+            Died?.Invoke();
+        }
+
+        /// <summary>
+        /// Resta vida ignorando la invulnerabilidad, sin iniciarla, sin knockback y sin matar:
+        /// deja al menos minRemaining. Devuelve el daño realmente aplicado.
+        /// </summary>
+        public float ApplyDirectDamage(float amount, float minRemaining)
+        {
+            if (!_initialized || IsDead || amount <= 0f)
+            {
+                return 0f;
+            }
+
+            float applied = Mathf.Min(amount, Mathf.Max(0f, _current - minRemaining));
+            if (applied <= 0f)
+            {
+                return 0f;
+            }
+
+            _current -= applied;
+            Changed?.Invoke(_current, data.MaxHealth);
+            return applied;
+        }
+
         /// <summary>Restaura la vida completa y limpia la invulnerabilidad.</summary>
         public void ResetHealth()
         {

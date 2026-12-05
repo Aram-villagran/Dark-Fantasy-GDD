@@ -10,16 +10,23 @@ namespace DarkFantasyGD.Player
     {
         private const float SortingOrderFactor = 100f;
         private const float InputThresholdSqr = 0.01f;
+        private const int MercyBufferSize = 16;
 
         [Header("Datos")]
         [SerializeField] private PlayerMovementData movementData = null;
         [SerializeField] private PlayerAttackData attackData = null;
         [SerializeField] private PlayerParryData parryData = null;
+        [Tooltip("Opcional: sin estos datos no hay remate ni perdón.")]
+        [SerializeField] private PlayerMercyData mercyData = null;
+        [Tooltip("Opcional: sin estos datos no hay Resplandor ni embestida del dash.")]
+        [SerializeField] private PlayerRadianceData radianceData = null;
 
         [Header("Referencias")]
         [SerializeField] private PlayerInputReader inputReader;
         [SerializeField] private SpriteRenderer spriteRenderer;
         [SerializeField] private Health health;
+        [Tooltip("Opcional: sin moralidad, remate y perdón ocurren pero no mueven la moral.")]
+        [SerializeField] private DarkFantasyGD.Morality.PlayerMorality morality;
 
         private Rigidbody2D _body;
         private PlayerStateMachine _stateMachine;
@@ -29,15 +36,36 @@ namespace DarkFantasyGD.Player
         private float _counterWindowEnd = float.NegativeInfinity;
         private Vector2 _knockbackVelocity;
         private float _knockbackEndTime = float.NegativeInfinity;
+        private bool _executeHoldArmed;
+        private float _executeHoldStart;
+        private readonly Collider2D[] _mercyBuffer = new Collider2D[MercyBufferSize];
+        private ContactFilter2D _mercyFilter;
+        private bool _dashInvulnerable;
+        private float _extraInvulnerableUntil = float.NegativeInfinity;
+        private float _lastRadianceTime = float.NegativeInfinity;
+        private bool _radianceCharging;
+        private float _radianceChargeStart;
+        private readonly Collider2D[] _probeBuffer = new Collider2D[MercyBufferSize];
+        private readonly System.Collections.Generic.List<IDamageable> _radianceTargets =
+            new System.Collections.Generic.List<IDamageable>(MercyBufferSize);
+        private readonly System.Collections.Generic.List<Vector2> _radiancePoints =
+            new System.Collections.Generic.List<Vector2>(MercyBufferSize);
 
         public PlayerMovementData MovementData => movementData;
         public PlayerAttackData AttackData => attackData;
         public PlayerParryData ParryData => parryData;
+        public PlayerMercyData MercyData => mercyData;
+        public PlayerRadianceData RadianceData => radianceData;
+
+        /// <summary>Perfil de estilo del nivel moral actual; neutral si no hay moralidad.</summary>
+        public DarkFantasyGD.Morality.MoralStyleProfile Style =>
+            morality != null ? morality.CurrentProfile : DarkFantasyGD.Morality.MoralStyleProfile.Neutral;
         public PlayerInputReader Input => inputReader;
         public Rigidbody2D Body => _body;
         public Vector2 MoveInput => inputReader != null ? inputReader.MoveInput : Vector2.zero;
         public Vector2 FacingDirection { get; private set; } = Vector2.down;
-        public bool IsInvulnerable { get; private set; }
+        /// <summary>True durante el dash o mientras dure la invulnerabilidad extra por estilo moral.</summary>
+        public bool IsInvulnerable => _dashInvulnerable || Time.time < _extraInvulnerableUntil;
 
         /// <summary>Multiplicador de daño del ataque en curso (>1 si es un contraataque).</summary>
         public float CurrentAttackDamageMultiplier { get; private set; } = 1f;
@@ -50,6 +78,8 @@ namespace DarkFantasyGD.Player
         public PlayerExposedState ExposedState { get; private set; }
         public PlayerHurtState HurtState { get; private set; }
         public PlayerDeadState DeadState { get; private set; }
+        public PlayerExecuteState ExecuteState { get; private set; }
+        public PlayerSpareState SpareState { get; private set; }
 
         public Health Health => health;
 
@@ -90,6 +120,15 @@ namespace DarkFantasyGD.Player
         /// <summary>Se dispara al resolver un golpe estando en parry.</summary>
         public event Action<ParryOutcome> ParryResolved;
 
+        /// <summary>Se dispara al rematar o perdonar, con el delta de moral aplicado (0 si no hay moralidad).</summary>
+        public event Action<MercyDecision, EnemyWeight, int> MercyDecisionMade;
+
+        /// <summary>Se dispara al embestir con el dash (golpes conectados).</summary>
+        public event Action<int> DashRamHit;
+
+        /// <summary>Se dispara al usar el Resplandor: (daño por objetivo, autodaño aplicado, golpes).</summary>
+        public event Action<float, float, int> RadianceUsed;
+
         private void Awake()
         {
             _body = GetComponent<Rigidbody2D>();
@@ -122,9 +161,14 @@ namespace DarkFantasyGD.Player
             DashState = new PlayerDashState(this);
             HurtState = new PlayerHurtState(this);
             DeadState = new PlayerDeadState(this);
+            ExecuteState = new PlayerExecuteState(this);
+            SpareState = new PlayerSpareState(this);
 
             if (attackData != null)
             {
+                _mercyFilter = new ContactFilter2D();
+                _mercyFilter.SetLayerMask(attackData.HitMask);
+                _mercyFilter.useTriggers = true;
                 AttackState = new PlayerAttackState(this);
             }
             else
@@ -156,6 +200,9 @@ namespace DarkFantasyGD.Player
             {
                 inputReader.OnDashPressed += HandleDashPressed;
                 inputReader.OnAttackPressed += HandleAttackPressed;
+                inputReader.OnAttackReleased += HandleAttackReleased;
+                inputReader.OnRadiancePressed += HandleRadiancePressed;
+                inputReader.OnRadianceReleased += HandleRadianceReleased;
                 inputReader.OnParryPressed += HandleParryPressed;
             }
         }
@@ -171,8 +218,14 @@ namespace DarkFantasyGD.Player
             {
                 inputReader.OnDashPressed -= HandleDashPressed;
                 inputReader.OnAttackPressed -= HandleAttackPressed;
+                inputReader.OnAttackReleased -= HandleAttackReleased;
+                inputReader.OnRadiancePressed -= HandleRadiancePressed;
+                inputReader.OnRadianceReleased -= HandleRadianceReleased;
                 inputReader.OnParryPressed -= HandleParryPressed;
             }
+
+            _executeHoldArmed = false;
+            _radianceCharging = false;
         }
 
         private void Update()
@@ -183,6 +236,29 @@ namespace DarkFantasyGD.Player
             }
 
             _stateMachine.HandleUpdate();
+            UpdateExecuteHold();
+        }
+
+        /// <summary>Si se mantiene ATAQUE el tiempo necesario (no escalado), intenta rematar una sola vez.</summary>
+        private void UpdateExecuteHold()
+        {
+            if (!_executeHoldArmed)
+            {
+                return;
+            }
+
+            if (mercyData == null || inputReader == null || !inputReader.IsAttackHeld)
+            {
+                _executeHoldArmed = false;
+                return;
+            }
+
+            if (Time.unscaledTime - _executeHoldStart >= mercyData.ExecuteHoldTime)
+            {
+                // Se desarma siempre: si el remate falla no se reintenta hasta la siguiente pulsación.
+                _executeHoldArmed = false;
+                TryExecute();
+            }
         }
 
         private void FixedUpdate()
@@ -327,7 +403,7 @@ namespace DarkFantasyGD.Player
             if (health != null)
             {
                 // Si la vida llega a 0, Health.Died cambia a PlayerDeadState de forma síncrona.
-                health.TryTakeDamage(amount);
+                health.TryTakeDamage(amount * Style.DamageTakenMultiplier);
             }
         }
 
@@ -378,11 +454,11 @@ namespace DarkFantasyGD.Player
             if (counter)
             {
                 _counterWindowEnd = float.NegativeInfinity;
-                CurrentAttackDamageMultiplier = parryData.CounterDamageMultiplier;
+                CurrentAttackDamageMultiplier = parryData.CounterDamageMultiplier * Style.DamageMultiplier;
             }
             else
             {
-                CurrentAttackDamageMultiplier = 1f;
+                CurrentAttackDamageMultiplier = Style.DamageMultiplier;
             }
 
             _stateMachine.ChangeState(AttackState);
@@ -391,7 +467,7 @@ namespace DarkFantasyGD.Player
 
         internal void SetInvulnerable(bool value)
         {
-            IsInvulnerable = value;
+            _dashInvulnerable = value;
         }
 
         internal void ReportAttackHits(int connected)
@@ -433,12 +509,292 @@ namespace DarkFantasyGD.Player
 
         private void HandleAttackPressed()
         {
+            if (mercyData != null)
+            {
+                _executeHoldArmed = true;
+                _executeHoldStart = Time.unscaledTime;
+            }
+
             TryStartAttack();
+        }
+
+        private void HandleRadiancePressed()
+        {
+            if (radianceData == null)
+            {
+                return;
+            }
+
+            if (Style.RadianceModulates)
+            {
+                _radianceCharging = true;
+                _radianceChargeStart = Time.unscaledTime;
+            }
+            else
+            {
+                TryUseRadiance(1f);
+            }
+        }
+
+        private void HandleRadianceReleased()
+        {
+            if (!_radianceCharging)
+            {
+                return;
+            }
+
+            _radianceCharging = false;
+            if (radianceData == null)
+            {
+                return;
+            }
+
+            float held = Time.unscaledTime - _radianceChargeStart;
+            float charge01 = radianceData.MaxChargeTime > 0f ? Mathf.Clamp01(held / radianceData.MaxChargeTime) : 1f;
+            TryUseRadiance(charge01);
+        }
+
+        /// <summary>
+        /// Lanza el Resplandor: daño en área alrededor de March y autodaño según el estilo moral.
+        /// Solo desde Idle o Move y respetando el cooldown.
+        /// </summary>
+        public bool TryUseRadiance(float charge01)
+        {
+            if (radianceData == null || attackData == null || _stateMachine == null || !IsLocomotionState(_stateMachine.CurrentState))
+            {
+                return false;
+            }
+
+            if (Time.time - _lastRadianceTime < radianceData.Cooldown)
+            {
+                return false;
+            }
+
+            _lastRadianceTime = Time.time;
+
+            DarkFantasyGD.Morality.MoralStyleProfile style = Style;
+            float modulation = style.RadianceModulates
+                ? Mathf.Lerp(style.RadianceModulationMin, style.RadianceModulationMax, Mathf.Clamp01(charge01))
+                : 1f;
+            float damage = radianceData.BaseDamage * style.RadianceDamageMultiplier * modulation;
+
+            Vector2 origin = transform.position;
+            _radianceTargets.Clear();
+            _radiancePoints.Clear();
+
+            int count = Physics2D.OverlapCircle(origin, radianceData.Radius, _mercyFilter, _probeBuffer);
+            for (int i = 0; i < count; i++)
+            {
+                Collider2D other = _probeBuffer[i];
+                _probeBuffer[i] = null;
+
+                if (other == null || other.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                IDamageable damageable = other.GetComponentInParent<IDamageable>();
+                if (damageable == null || _radianceTargets.Contains(damageable))
+                {
+                    continue;
+                }
+
+                _radianceTargets.Add(damageable);
+                _radiancePoints.Add(other.bounds.center);
+            }
+
+            int hits = 0;
+            for (int i = 0; i < _radianceTargets.Count; i++)
+            {
+                Vector2 outward = _radiancePoints[i] - origin;
+                outward = outward.sqrMagnitude > 0.0001f ? outward.normalized : FacingDirection;
+                HitInfo hit = new HitInfo(transform, damage, outward);
+                if (_radianceTargets[i].ReceiveHit(in hit) == HitResult.Hit)
+                {
+                    hits++;
+                }
+            }
+
+            float selfDamage = 0f;
+            if (health != null && style.RadianceSelfDamage > 0f)
+            {
+                selfDamage = health.ApplyDirectDamage(style.RadianceSelfDamage, 1f);
+            }
+
+            RadianceUsed?.Invoke(damage, selfDamage, hits);
+            return true;
+        }
+
+        /// <summary>
+        /// Sonda de la embestida del dash. Al primer contacto golpea una vez y devuelve true
+        /// (el estado termina el dash). Solo actúa con DashRamDamage > 0 y datos de Resplandor.
+        /// </summary>
+        internal bool TryDashRam(Vector2 direction)
+        {
+            float ramDamage = Style.DashRamDamage;
+            if (ramDamage <= 0f || radianceData == null || attackData == null)
+            {
+                return false;
+            }
+
+            Vector2 probe = (Vector2)transform.position + direction * radianceData.RamProbeOffset;
+            int count = Physics2D.OverlapCircle(probe, radianceData.RamProbeRadius, _mercyFilter, _probeBuffer);
+
+            IDamageable found = null;
+            for (int i = 0; i < count; i++)
+            {
+                Collider2D other = _probeBuffer[i];
+                _probeBuffer[i] = null;
+
+                if (found != null || other == null || other.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                found = other.GetComponentInParent<IDamageable>();
+            }
+
+            if (found == null)
+            {
+                return false;
+            }
+
+            HitInfo hit = new HitInfo(transform, ramDamage, direction);
+            int connected = found.ReceiveHit(in hit) == HitResult.Hit ? 1 : 0;
+            ReportAttackHits(connected);
+            DashRamHit?.Invoke(connected);
+            return true;
+        }
+
+        /// <summary>Mantiene a March invulnerable hasta ahora + segundos (independiente de SetInvulnerable).</summary>
+        internal void GrantExtraInvulnerability(float seconds)
+        {
+            if (seconds > 0f)
+            {
+                _extraInvulnerableUntil = Mathf.Max(_extraInvulnerableUntil, Time.time + seconds);
+            }
+        }
+
+        private void HandleAttackReleased()
+        {
+            _executeHoldArmed = false;
         }
 
         private void HandleParryPressed()
         {
+            // Con un objetivo vulnerable a alcance, el botón perdona en vez de parar el golpe.
+            if (mercyData != null && FindVulnerableTarget() != null && TrySpare())
+            {
+                return;
+            }
+
             TryStartParry();
+        }
+
+        /// <summary>Devuelve el objetivo vulnerable más cercano dentro de mercyReach, o null.</summary>
+        public IMercyTarget FindVulnerableTarget()
+        {
+            if (mercyData == null || attackData == null)
+            {
+                return null;
+            }
+
+            int count = Physics2D.OverlapCircle(transform.position, mercyData.MercyReach, _mercyFilter, _mercyBuffer);
+            IMercyTarget best = null;
+            float bestSqr = float.PositiveInfinity;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider2D other = _mercyBuffer[i];
+                _mercyBuffer[i] = null;
+
+                if (other == null || other.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                if (!other.TryGetComponent(out IMercyTarget candidate))
+                {
+                    candidate = other.GetComponentInParent<IMercyTarget>();
+                }
+
+                if (candidate == null || !candidate.IsVulnerable)
+                {
+                    continue;
+                }
+
+                float sqr = ((Vector2)candidate.Transform.position - (Vector2)transform.position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Remata al objetivo vulnerable más cercano. Desde Idle, Move o Attack.</summary>
+        public bool TryExecute()
+        {
+            if (!CanResolveMercy())
+            {
+                return false;
+            }
+
+            IMercyTarget target = FindVulnerableTarget();
+            if (target == null || !target.TryExecute(transform))
+            {
+                return false;
+            }
+
+            SetFacingDirection((Vector2)target.Transform.position - (Vector2)transform.position);
+            ChangeState(ExecuteState);
+            ReportMercy(MercyDecision.Execute, target.Weight);
+            return true;
+        }
+
+        /// <summary>Perdona al objetivo vulnerable más cercano, empujándolo. Desde Idle, Move o Attack.</summary>
+        public bool TrySpare()
+        {
+            if (!CanResolveMercy())
+            {
+                return false;
+            }
+
+            IMercyTarget target = FindVulnerableTarget();
+            if (target == null)
+            {
+                return false;
+            }
+
+            Vector2 direction = (Vector2)target.Transform.position - (Vector2)transform.position;
+            if (!target.TrySpare(direction))
+            {
+                return false;
+            }
+
+            SetFacingDirection(direction);
+            ChangeState(SpareState);
+            ReportMercy(MercyDecision.Spare, target.Weight);
+            return true;
+        }
+
+        private bool CanResolveMercy()
+        {
+            if (mercyData == null || _stateMachine == null)
+            {
+                return false;
+            }
+
+            PlayerState state = _stateMachine.CurrentState;
+            return state == IdleState || state == MoveState || (AttackState != null && state == AttackState);
+        }
+
+        private void ReportMercy(MercyDecision decision, EnemyWeight weight)
+        {
+            int delta = morality != null ? morality.ApplyDecision(decision, weight) : 0;
+            MercyDecisionMade?.Invoke(decision, weight, delta);
         }
 
         private void OnDrawGizmosSelected()

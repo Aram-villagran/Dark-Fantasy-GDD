@@ -21,6 +21,8 @@ namespace DarkFantasyGD.Player
         [SerializeField] private Color parryRecoveryColor = new Color(0.45f, 0.55f, 0.7f);
         [SerializeField] private Color counterWindowColor = Color.yellow;
         [SerializeField] private Color deflectFlashColor = Color.white;
+        [SerializeField] private Color radianceFlashColor = new Color(1f, 1f, 0.8f);
+        [SerializeField] private Color selfDamageFlashColor = new Color(0.8f, 0.2f, 0.9f);
 
         [Header("Tiempos")]
         [SerializeField, Min(0f)] private float hitFlashDuration = 0.15f;
@@ -29,6 +31,8 @@ namespace DarkFantasyGD.Player
         private Color _baseColor = Color.white;
         private float _hitFlashTimer;
         private float _deflectFlashTimer;
+        private float _radianceFlashTimer;
+        private float _selfDamageFlashTimer;
 
         /// <summary>Color aplicado en el último Update (para checks).</summary>
         public Color CurrentColor { get; private set; } = Color.white;
@@ -56,6 +60,7 @@ namespace DarkFantasyGD.Player
             if (controller != null)
             {
                 controller.HitReceived += HandleHitReceived;
+                controller.RadianceUsed += HandleRadianceUsed;
             }
         }
 
@@ -64,6 +69,7 @@ namespace DarkFantasyGD.Player
             if (controller != null)
             {
                 controller.HitReceived -= HandleHitReceived;
+                controller.RadianceUsed -= HandleRadianceUsed;
             }
 
             if (spriteRenderer != null)
@@ -81,11 +87,21 @@ namespace DarkFantasyGD.Player
 
             _hitFlashTimer -= Time.deltaTime;
             _deflectFlashTimer -= Time.deltaTime;
+            _radianceFlashTimer -= Time.deltaTime;
+            _selfDamageFlashTimer -= Time.deltaTime;
 
             Color color;
             if (controller.IsDead)
             {
                 color = deadColor;
+            }
+            else if (_selfDamageFlashTimer > 0f)
+            {
+                color = selfDamageFlashColor;
+            }
+            else if (_radianceFlashTimer > 0f)
+            {
+                color = radianceFlashColor;
             }
             else if (_deflectFlashTimer > 0f)
             {
@@ -118,6 +134,15 @@ namespace DarkFantasyGD.Player
 
             CurrentColor = color;
             spriteRenderer.color = color;
+        }
+
+        private void HandleRadianceUsed(float damage, float selfDamage, int hits)
+        {
+            _radianceFlashTimer = hitFlashDuration;
+            if (selfDamage > 0f)
+            {
+                _selfDamageFlashTimer = hitFlashDuration;
+            }
         }
 
         private void HandleHitReceived(HitInfo hit, HitResult result)

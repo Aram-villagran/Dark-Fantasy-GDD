@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e16bd40f42368a42a371732e576f3e4, type: 3}
+  m_Name: DefaultPlayerRadiance
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Player.PlayerRadianceData
+  baseDamage: 15
+  radius: 2.2
+  cooldown: 1.5
+  maxChargeTime: 0.6
+  visualDuration: 0.15
+  ramProbeRadius: 0.45
+  ramProbeOffset: 0.35

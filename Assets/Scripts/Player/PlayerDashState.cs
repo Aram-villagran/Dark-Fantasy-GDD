@@ -35,19 +35,20 @@ namespace DarkFantasyGD.Player
         {
             _elapsed += Time.fixedDeltaTime;
 
-            if (_elapsed >= Controller.MovementData.DashDuration)
+            // El estilo moral alarga o acorta el dash sin cambiar su velocidad.
+            float duration = Controller.MovementData.DashDuration * Controller.Style.DashDurationMultiplier;
+            if (_elapsed >= duration)
             {
                 Controller.SetVelocity(Vector2.zero);
+                Controller.ReturnToLocomotion();
+                return;
+            }
 
-                if (Controller.MoveInput.sqrMagnitude > 0.01f)
-                {
-                    Controller.ChangeState(Controller.MoveState);
-                }
-                else
-                {
-                    Controller.ChangeState(Controller.IdleState);
-                }
-
+            // Embestida: al primer contacto golpea una vez y el dash termina pegado al enemigo.
+            if (Controller.TryDashRam(_dashDirection))
+            {
+                Controller.SetVelocity(Vector2.zero);
+                Controller.ReturnToLocomotion();
                 return;
             }
 
@@ -57,6 +58,7 @@ namespace DarkFantasyGD.Player
         public override void Exit()
         {
             Controller.SetInvulnerable(false);
+            Controller.GrantExtraInvulnerability(Controller.Style.DashExtraInvulnerability);
         }
     }
 }

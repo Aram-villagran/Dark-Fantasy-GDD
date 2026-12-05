@@ -12,12 +12,19 @@ namespace DarkFantasyGD.Player
         private InputAction _dashAction;
         private InputAction _attackAction;
         private InputAction _parryAction;
+        private InputAction _radianceAction;
 
         public Vector2 MoveInput { get; private set; }
 
+        /// <summary>True mientras el botón de ataque está mantenido.</summary>
+        public bool IsAttackHeld => _attackAction != null && _attackAction.IsPressed();
+
         public event Action OnDashPressed;
         public event Action OnAttackPressed;
+        public event Action OnAttackReleased;
         public event Action OnParryPressed;
+        public event Action OnRadiancePressed;
+        public event Action OnRadianceReleased;
 
         private void Awake()
         {
@@ -35,6 +42,7 @@ namespace DarkFantasyGD.Player
             _dashAction.Enable();
             _attackAction.Enable();
             _parryAction.Enable();
+            _radianceAction.Enable();
         }
 
         private void OnDisable()
@@ -59,6 +67,11 @@ namespace DarkFantasyGD.Player
                 _parryAction.Disable();
             }
 
+            if (_radianceAction != null)
+            {
+                _radianceAction.Disable();
+            }
+
             MoveInput = Vector2.zero;
         }
 
@@ -73,6 +86,7 @@ namespace DarkFantasyGD.Player
             if (_attackAction != null)
             {
                 _attackAction.performed -= HandleAttackPerformed;
+                _attackAction.canceled -= HandleAttackCanceled;
                 _attackAction.Dispose();
             }
 
@@ -80,6 +94,13 @@ namespace DarkFantasyGD.Player
             {
                 _parryAction.performed -= HandleParryPerformed;
                 _parryAction.Dispose();
+            }
+
+            if (_radianceAction != null)
+            {
+                _radianceAction.performed -= HandleRadiancePerformed;
+                _radianceAction.canceled -= HandleRadianceCanceled;
+                _radianceAction.Dispose();
             }
 
             _moveAction?.Dispose();
@@ -126,11 +147,33 @@ namespace DarkFantasyGD.Player
             _attackAction.AddBinding("<Mouse>/leftButton");
             _attackAction.AddBinding("<Keyboard>/j");
             _attackAction.performed += HandleAttackPerformed;
+            _attackAction.canceled += HandleAttackCanceled;
 
             _parryAction = new InputAction(name: "Parry", type: InputActionType.Button);
             _parryAction.AddBinding("<Mouse>/rightButton");
             _parryAction.AddBinding("<Keyboard>/k");
             _parryAction.performed += HandleParryPerformed;
+
+            _radianceAction = new InputAction(name: "Radiance", type: InputActionType.Button);
+            _radianceAction.AddBinding("<Keyboard>/q");
+            _radianceAction.AddBinding("<Keyboard>/l");
+            _radianceAction.AddBinding("<Mouse>/middleButton");
+            _radianceAction.performed += HandleRadiancePerformed;
+            _radianceAction.canceled += HandleRadianceCanceled;
+        }
+
+        private void HandleRadiancePerformed(InputAction.CallbackContext context)
+        {
+            if (context.performed)
+            {
+                RefreshMoveInput();
+                OnRadiancePressed?.Invoke();
+            }
+        }
+
+        private void HandleRadianceCanceled(InputAction.CallbackContext context)
+        {
+            OnRadianceReleased?.Invoke();
         }
 
         private static void AddComposite(InputAction action, string up, string down, string left, string right)
@@ -159,6 +202,11 @@ namespace DarkFantasyGD.Player
                 RefreshMoveInput();
                 OnAttackPressed?.Invoke();
             }
+        }
+
+        private void HandleAttackCanceled(InputAction.CallbackContext context)
+        {
+            OnAttackReleased?.Invoke();
         }
 
         private void HandleParryPerformed(InputAction.CallbackContext context)

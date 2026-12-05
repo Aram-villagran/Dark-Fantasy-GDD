@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DarkFantasyGD.Combat;
+using DarkFantasyGD.Morality;
 using DarkFantasyGD.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -24,6 +25,8 @@ namespace DarkFantasyGD.EditorTools
         public const string DefaultTrainingAttackerAssetPath = CombatDataFolder + "/DefaultTrainingAttacker.asset";
         public const string DefaultPlayerHealthAssetPath = PlayerDataFolder + "/DefaultPlayerHealth.asset";
         public const string DefaultTrainingAttackerHealthAssetPath = CombatDataFolder + "/DefaultTrainingAttackerHealth.asset";
+        public const string MoralityDataFolder = "Assets/Data/Morality";
+        public const string WeightyTrainingAttackerAssetPath = CombatDataFolder + "/WeightyTrainingAttacker.asset";
         public const string TestRestarterName = "Test_Restarter";
         public const string TrainingDummyName = "Training_Dummy";
         public const string TrainingAttackerName = "Training_Attacker";
@@ -628,6 +631,186 @@ namespace DarkFantasyGD.EditorTools
             }
 
             Debug.Log($"[DevSetup] Setup Health Test: {changes} cambio(s) aplicados.");
+        }
+
+        /// <summary>
+        /// Prepara la moralidad en combate sobre la escena de prueba (ejecutar tras Setup Health Test).
+        /// Idempotente: reutiliza assets y componentes existentes y guarda solo si hubo cambios.
+        /// </summary>
+        [MenuItem("DarkFantasyGD/Dev Setup/Setup Morality Test")]
+        public static void SetupMoralityTest()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.Log("[DevSetup] Operación cancelada: hay escenas sin guardar.");
+                return;
+            }
+
+            int changes = 0;
+
+            Scene scene = EditorSceneManager.OpenScene(TestScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                Debug.LogError($"[DevSetup] No se pudo abrir la escena '{TestScenePath}'.");
+                return;
+            }
+
+            PlayerController player = null;
+            Camera sceneCamera = null;
+            WeightyMercySlowMotion slowMotion = null;
+            MoralityDebugPanel debugPanel = null;
+            List<TrainingAttacker> attackers = new List<TrainingAttacker>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (player == null) player = root.GetComponentInChildren<PlayerController>(true);
+                if (sceneCamera == null) sceneCamera = root.GetComponentInChildren<Camera>(true);
+                if (slowMotion == null) slowMotion = root.GetComponentInChildren<WeightyMercySlowMotion>(true);
+                if (debugPanel == null) debugPanel = root.GetComponentInChildren<MoralityDebugPanel>(true);
+                attackers.AddRange(root.GetComponentsInChildren<TrainingAttacker>(true));
+            }
+
+            if (player == null || attackers.Count != 1 || sceneCamera == null)
+            {
+                Debug.LogError("[DevSetup] Hace falta un PlayerController, una cámara y exactamente un TrainingAttacker en la escena.");
+                return;
+            }
+
+            TrainingAttacker attacker = attackers[0];
+
+            // Assets (se cargan tras abrir la escena: el modo Single descarga assets no usados).
+            MoralityData moralityData = EnsureDataAsset<MoralityData>(MoralityDataFolder + "/DefaultMorality.asset", ref changes);
+            MoralStyleData styleData = EnsureDataAsset<MoralStyleData>(MoralityDataFolder + "/DefaultMoralStyle.asset", ref changes);
+            PlayerMercyData mercyData = EnsureDataAsset<PlayerMercyData>(PlayerDataFolder + "/DefaultPlayerMercy.asset", ref changes);
+            PlayerRadianceData radianceData = EnsureDataAsset<PlayerRadianceData>(PlayerDataFolder + "/DefaultPlayerRadiance.asset", ref changes);
+            TrainingAttackerData commonData = EnsureDefaultTrainingAttackerData();
+            TrainingAttackerData weightyData = EnsureWeightyAttackerData(commonData, ref changes);
+
+            // Jugador: moralidad y datos de piedad y Resplandor.
+            PlayerMorality playerMorality = player.GetComponent<PlayerMorality>();
+            if (playerMorality == null)
+            {
+                playerMorality = player.gameObject.AddComponent<PlayerMorality>();
+                changes++;
+            }
+
+            AssignReference(playerMorality, "moralityData", moralityData, ref changes);
+            AssignReference(playerMorality, "styleData", styleData, ref changes);
+            AssignReference(player, "mercyData", mercyData, ref changes);
+            AssignReference(player, "morality", playerMorality, ref changes);
+            AssignReference(player, "radianceData", radianceData, ref changes);
+
+            // Cámara lenta del enemigo con peso.
+            if (slowMotion == null)
+            {
+                slowMotion = new GameObject("Morality_SlowMotion").AddComponent<WeightyMercySlowMotion>();
+                changes++;
+            }
+
+            AssignReference(slowMotion, "data", moralityData, ref changes);
+            EnsureObjectArray(slowMotion, "targets", attacker, ref changes);
+
+            // Aviso de rematar o perdonar sobre el enemigo.
+            MercyPromptPlaceholder prompt = attacker.GetComponent<MercyPromptPlaceholder>();
+            if (prompt == null)
+            {
+                prompt = attacker.gameObject.AddComponent<MercyPromptPlaceholder>();
+                changes++;
+            }
+
+            AssignReference(prompt, "worldCamera", sceneCamera, ref changes);
+            AssignReference(prompt, "attacker", attacker, ref changes);
+
+            // Anillo del Resplandor como hijo del jugador.
+            RadianceBurstPlaceholder burst = player.GetComponentInChildren<RadianceBurstPlaceholder>(true);
+            if (burst == null)
+            {
+                GameObject burstObject = new GameObject("RadianceBurst");
+                burstObject.transform.SetParent(player.transform, false);
+                burst = burstObject.AddComponent<RadianceBurstPlaceholder>();
+                LineRenderer ring = CreateTelegraphLine(burstObject.transform, "RadianceRing", LoadSpriteMaterial());
+                AssignReference(burst, "ring", ring, ref changes);
+                changes++;
+            }
+
+            AssignReference(burst, "player", player, ref changes);
+
+            // Panel de depuración.
+            if (debugPanel == null)
+            {
+                debugPanel = new GameObject("Morality_Debug").AddComponent<MoralityDebugPanel>();
+                changes++;
+            }
+
+            AssignReference(debugPanel, "morality", playerMorality, ref changes);
+            AssignReference(debugPanel, "attacker", attacker, ref changes);
+            AssignReference(debugPanel, "commonData", commonData, ref changes);
+            AssignReference(debugPanel, "weightyData", weightyData, ref changes);
+
+            if (changes > 0)
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene))
+                {
+                    Debug.LogError($"[DevSetup] No se pudo guardar '{scene.name}'.");
+                    return;
+                }
+            }
+
+            Debug.Log($"[DevSetup] Setup Morality Test: {changes} cambio(s) aplicados.");
+        }
+
+        private static T EnsureDataAsset<T>(string path, ref int changes) where T : ScriptableObject
+        {
+            T asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null)
+            {
+                return asset;
+            }
+
+            EnsureFolder(System.IO.Path.GetDirectoryName(path).Replace('\\', '/'));
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+            AssetDatabase.SaveAssets();
+            changes++;
+            return asset;
+        }
+
+        /// <summary>Crea el TrainingAttackerData con peso copiando los valores del común.</summary>
+        private static TrainingAttackerData EnsureWeightyAttackerData(TrainingAttackerData source, ref int changes)
+        {
+            TrainingAttackerData weighty = AssetDatabase.LoadAssetAtPath<TrainingAttackerData>(WeightyTrainingAttackerAssetPath);
+            if (weighty != null)
+            {
+                return weighty;
+            }
+
+            weighty = ScriptableObject.CreateInstance<TrainingAttackerData>();
+            EditorUtility.CopySerialized(source, weighty);
+            weighty.SetWeight(EnemyWeight.Weighty);
+            AssetDatabase.CreateAsset(weighty, WeightyTrainingAttackerAssetPath);
+            AssetDatabase.SaveAssets();
+            changes++;
+            return weighty;
+        }
+
+        /// <summary>Deja el array serializado con un único elemento (idempotente).</summary>
+        private static void EnsureObjectArray(
+            UnityEngine.Object owner,
+            string property,
+            UnityEngine.Object element,
+            ref int changes)
+        {
+            SerializedObject so = new SerializedObject(owner);
+            SerializedProperty array = so.FindProperty(property);
+            if (array.arraySize == 1 && array.GetArrayElementAtIndex(0).objectReferenceValue == element)
+            {
+                return;
+            }
+
+            array.arraySize = 1;
+            array.GetArrayElementAtIndex(0).objectReferenceValue = element;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            changes++;
         }
 
         private static HealthData EnsureHealthData(

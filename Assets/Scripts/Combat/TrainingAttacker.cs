@@ -11,7 +11,7 @@ namespace DarkFantasyGD.Combat
     /// </summary>
     [RequireComponent(typeof(Collider2D), typeof(Rigidbody2D))]
     [DisallowMultipleComponent]
-    public sealed class TrainingAttacker : MonoBehaviour, IDamageable
+    public sealed class TrainingAttacker : MonoBehaviour, IDamageable, IMercyTarget
     {
         public enum Phase
         {
@@ -20,7 +20,8 @@ namespace DarkFantasyGD.Combat
             Telegraph,
             Recover,
             Stunned,
-            Dead
+            Dead,
+            Spared
         }
 
         private const float SortingOrderFactor = 100f;
@@ -49,6 +50,9 @@ namespace DarkFantasyGD.Combat
         [SerializeField, Min(0f)] private float strikeFlashDuration = 0.1f;
         [SerializeField] private Color deadColor = new Color(0.25f, 0.25f, 0.25f, 0.5f);
 
+        [SerializeField] private Color sparedColor = new Color(0.55f, 0.55f, 0.58f, 1f);
+
+        private Vector3 _startPosition;
         private Color _baseColor = Color.white;
         private Phase _phase = Phase.Idle;
         private float _phaseTimer;
@@ -98,8 +102,102 @@ namespace DarkFantasyGD.Combat
         /// <summary>Se dispara al cambiar de fase.</summary>
         public event Action<Phase> PhaseChanged;
 
+        /// <summary>Se dispara al quedar aturdido por un parry (entra en la fase vulnerable).</summary>
+        public event Action<TrainingAttacker> VulnerabilityStarted;
+
+        /// <summary>Se dispara al salir de Stunned por cualquier motivo (recuperación, remate, perdón o muerte).</summary>
+        public event Action<TrainingAttacker> VulnerabilityEnded;
+
+        /// <summary>Se dispara al resolverse un remate o un perdón.</summary>
+        public event Action<MercyDecision> MercyResolved;
+
+        // ---- IMercyTarget ----
+
+        public bool IsVulnerable => _phase == Phase.Stunned && (health == null || !health.IsDead);
+
+        public EnemyWeight Weight => data != null ? data.Weight : EnemyWeight.Common;
+
+        public Transform Transform => transform;
+
+        public bool TryExecute(Transform source)
+        {
+            if (!IsVulnerable || health == null)
+            {
+                return false;
+            }
+
+            // Health.Died lanza HandleDied de forma síncrona y pasa a Dead.
+            health.Kill();
+            MercyResolved?.Invoke(MercyDecision.Execute);
+            return true;
+        }
+
+        public bool TrySpare(Vector2 pushDirection)
+        {
+            if (!IsVulnerable)
+            {
+                return false;
+            }
+
+            Vector2 direction = pushDirection.sqrMagnitude > 0.0001f ? pushDirection.normalized : _lockedDirection * -1f;
+            _knockbackVelocity = direction * data.SpareKnockbackSpeed;
+            _knockbackEndTime = Time.time + data.SpareKnockbackDuration;
+            _strikeFlashTimer = 0f;
+            HideIndicators();
+            SetPhase(Phase.Spared, 0f);
+            MercyResolved?.Invoke(MercyDecision.Spare);
+            return true;
+        }
+
+        /// <summary>
+        /// Restaura el enemigo para reusarlo en la escena de prueba: vida llena, posición inicial,
+        /// fase Idle, color y colliders.
+        /// </summary>
+        public void ResetForTest()
+        {
+            _knockbackEndTime = float.NegativeInfinity;
+            _hitFlashTimer = 0f;
+            _strikeFlashTimer = 0f;
+
+            foreach (Collider2D collider in GetComponents<Collider2D>())
+            {
+                collider.enabled = true;
+            }
+
+            if (health != null)
+            {
+                health.ResetHealth();
+            }
+
+            transform.position = _startPosition;
+            if (body != null)
+            {
+                body.position = _startPosition;
+                body.linearVelocity = Vector2.zero;
+            }
+
+            HideIndicators();
+            SetPhase(Phase.Idle, 0f);
+
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.color = _baseColor;
+            }
+        }
+
+        /// <summary>Cambia los datos del enemigo (p. ej. común a con peso) en pruebas. No toca el HealthData.</summary>
+        public void SetDataForTest(TrainingAttackerData newData)
+        {
+            if (newData != null)
+            {
+                data = newData;
+            }
+        }
+
         private void Awake()
         {
+            _startPosition = transform.position;
+
             if (spriteRenderer == null)
             {
                 spriteRenderer = GetComponentInChildren<SpriteRenderer>();
@@ -243,7 +341,7 @@ namespace DarkFantasyGD.Combat
         /// </summary>
         public void StrikeNow()
         {
-            if (_phase == Phase.Dead)
+            if (_phase == Phase.Dead || _phase == Phase.Spared)
             {
                 return;
             }
@@ -262,7 +360,7 @@ namespace DarkFantasyGD.Combat
 
         public HitResult ReceiveHit(in HitInfo hit)
         {
-            if (_phase == Phase.Dead || (health != null && (health.IsDead || health.IsInvulnerable)))
+            if (_phase == Phase.Dead || _phase == Phase.Spared || (health != null && (health.IsDead || health.IsInvulnerable)))
             {
                 return HitResult.Ignored;
             }
@@ -370,9 +468,19 @@ namespace DarkFantasyGD.Combat
 
         private void SetPhase(Phase phase, float timer)
         {
+            Phase previous = _phase;
             _phase = phase;
             _phaseTimer = timer;
             PhaseChanged?.Invoke(phase);
+
+            if (phase == Phase.Stunned && previous != Phase.Stunned)
+            {
+                VulnerabilityStarted?.Invoke(this);
+            }
+            else if (previous == Phase.Stunned && phase != Phase.Stunned)
+            {
+                VulnerabilityEnded?.Invoke(this);
+            }
         }
 
         // ---- Indicadores visuales ----
@@ -457,6 +565,10 @@ namespace DarkFantasyGD.Combat
             if (_phase == Phase.Dead)
             {
                 spriteRenderer.color = deadColor;
+            }
+            else if (_phase == Phase.Spared)
+            {
+                spriteRenderer.color = sparedColor;
             }
             else if (_hitFlashTimer > 0f)
             {

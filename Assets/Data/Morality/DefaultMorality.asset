@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94483dfa3e076474b919196fa9288802, type: 3}
+  m_Name: DefaultMorality
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Morality.MoralityData
+  minValue: -100
+  maxValue: 100
+  startValue: 0
+  level5Min: 60
+  level4Min: 20
+  level3Min: -19
+  level2Min: -59
+  commonSpareDelta: 1
+  commonExecuteDelta: -1
+  commonRaidCap: 5
+  weightySpareDelta: 8
+  weightyExecuteDelta: -15
+  slowMotionDuration: 1
+  slowMotionTimeScale: 0.3

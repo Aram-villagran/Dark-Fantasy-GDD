@@ -33,6 +33,14 @@ namespace DarkFantasyGD.Combat
         [Tooltip("Segundos aturdido cuando su golpe es desviado con un parry.")]
         [SerializeField, Min(0f)] private float stunOnParry = 1f;
 
+        [Header("Piedad")]
+        [Tooltip("Peso narrativo del enemigo: Common mueve poco la moral; Weighty es una decisión de historia.")]
+        [SerializeField] private EnemyWeight weight = EnemyWeight.Common;
+        [Tooltip("Velocidad del empujón al ser perdonado (unidades por segundo).")]
+        [SerializeField, Min(0f)] private float spareKnockbackSpeed = 8f;
+        [Tooltip("Segundos que dura el empujón al ser perdonado.")]
+        [SerializeField, Min(0f)] private float spareKnockbackDuration = 0.25f;
+
         public float MoveSpeed => moveSpeed;
         public float DetectRange => detectRange;
         public float AttackRange => attackRange;
@@ -42,6 +50,25 @@ namespace DarkFantasyGD.Combat
         public float Damage => damage;
         public float AttackCooldown => attackCooldown;
         public float StunOnParry => stunOnParry;
+
+        public EnemyWeight Weight => weight;
+        public float SpareKnockbackSpeed => spareKnockbackSpeed;
+        public float SpareKnockbackDuration => spareKnockbackDuration;
+
+        /// <summary>Configura los datos de piedad (usado por las herramientas de editor al crear el asset).</summary>
+        public void ConfigureMercy(EnemyWeight newWeight, float newSpareSpeed, float newSpareDuration)
+        {
+            weight = newWeight;
+            spareKnockbackSpeed = newSpareSpeed;
+            spareKnockbackDuration = newSpareDuration;
+            OnValidate();
+        }
+
+        /// <summary>Cambia solo el peso (usado por las herramientas de editor).</summary>
+        public void SetWeight(EnemyWeight newWeight)
+        {
+            weight = newWeight;
+        }
 
         /// <summary>Alcance real del cono en el instante del golpe.</summary>
         public float StrikeRange => attackRange + strikeReachBonus;
@@ -57,6 +84,8 @@ namespace DarkFantasyGD.Combat
             damage = Mathf.Max(0f, damage);
             attackCooldown = Mathf.Max(0f, attackCooldown);
             stunOnParry = Mathf.Max(0f, stunOnParry);
+            spareKnockbackSpeed = Mathf.Max(0f, spareKnockbackSpeed);
+            spareKnockbackDuration = Mathf.Max(0f, spareKnockbackDuration);
         }
     }
 }
