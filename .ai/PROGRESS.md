@@ -330,7 +330,7 @@ Todo en `KipData` (Point*), `CameraFollowData` y `Act1Data` (mercyHint*), con To
 
 - `dotnet build Assembly-CSharp-Editor.csproj`: 0 errores (solo avisos CS0649 de campos serializados). csproj restaurados.
 - Unity batchmode (proyecto cerrado): `SetupAct1Polish` 29 cambios la primera vez y 0 la segunda (idempotente). Checks estáticos con 0 fallos: CameraFollowChecks, Act1StoryChecks (incluye los nuevos), Act1Checks, CampChecks, MoralityChecks.
-- Los checks de Play Mode no se ejecutan en batchmode; los Act1/Story ya no dependen de `ResetForTest` del atacante.
+- Los checks de Play Mode sí corren en batchmode (sin `-quit`; corregido tras el reporte tester #1, T-002); los Act1/Story ya no dependen de `ResetForTest` del atacante.
 
 ### Pendiente de prueba humana
 
@@ -444,3 +444,9 @@ La cadena `NotStarted → OpeningDone → VisionSeen → WeightyDecided → Flas
 
 ### Resumen
 2 hallazgos (1 de bloqueo de la prueba, 1 de pulido); el peor es Alta (T-001: `PlayModeStartScene` deja sin efecto 5 de los 7 checks de Play Mode). Compilación, 9/9 estáticos y Act1 y Act1 Story de Play Mode pasan. Quedan sin probar Camp, Parry, Enemy, Health y Morality en Play Mode, y todo lo que es sensación de juego.
+
+### Arreglo T-001 / T-002 (2026-12-05)
+
+- `PlayModeStartScene.EnterPlaymodeInOpenScene()`: entra en Play en la escena abierta, ignorando `Act1_Opening` mientras dura el check (flag en `SessionState`, sobrevive a la recarga de dominio) y restaura la escena de arranque al volver a modo edición. Los 7 `*PlaymodeChecks` la usan en lugar de `EditorApplication.EnterPlaymode()`. El Play normal del usuario sigue arrancando en `Act1_Opening`.
+- Verificación: `dotnet build` 0 errores; en batchmode los 7 checks de Play Mode (Camp, Parry, Enemy, Health, Morality, Act1, Act1 Story) salen con código 0 y `Fallos: 0`, y solo Act1 (cuya escena es Act1_Opening) carga Act1_Opening.
+- T-002: corregida la nota de la Tarea 4 y la skill tester; los checks de Play Mode sí corren en batchmode sin `-quit`.

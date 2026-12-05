@@ -87,8 +87,8 @@ Todos en el namespace `DarkFantasyGD.EditorTools`.
 Consecuencias para correrlas:
 
 - **Nunca uses `-quit`** con las de Play Mode: `Begin()` retorna enseguida y `-quit` cerraría Unity antes de entrar en Play Mode. Sin `-quit`, el proceso termina solo por el `Exit` del propio check (código 0/1). Pon un límite de tiempo externo (p. ej. 5-10 min) por si se cuelga.
-- **Estado: sin verificar en batchmode.** `.ai/PROGRESS.md` anota que "los checks de Play Mode no se ejecutan en batchmode". El código contempla ese caso, pero no hay evidencia de que haya funcionado. Pruébalo una vez y, si el proceso no termina, se queda sin salida en el log o no llega a `Fallos (... playmode)`, **no insistas**: pide al usuario que los corra desde el menú con el editor abierto y pegue la consola. Reporta "No ejecutado" con ese motivo.
-- **Sospecha (a verificar):** `PlayModeStartScene` fija `EditorSceneManager.playModeStartScene` a `Act1_Opening` por defecto (EditorPrefs `DarkFantasyGD.PlayFromAct1Opening`). Los checks de Play Mode abren su propia escena y luego entran en Play; con esa preferencia activa, Play podría arrancar en `Act1_Opening` en vez de en la escena del check, y los checks fallarían de forma espuria. Si ves fallos que lo sugieran, pide al usuario desmarcar `DarkFantasyGD/Play desde Act1_Opening`, repetir, y compara. No cambies la preferencia tú.
+- **Sí corren en batchmode** (verificado en el reporte tester #1). Si aun así el proceso no termina, se queda sin salida en el log o no llega a `Fallos (... playmode)`, **no insistas**: pide al usuario que los corra desde el menú con el editor abierto y pegue la consola. Reporta "No ejecutado" con ese motivo.
+- Los checks entran en Play con `PlayModeStartScene.EnterPlaymodeInOpenScene()`, que ignora la escena de arranque `Act1_Opening` mientras dura el check. Si en el log ves `Loaded scene '.../Act1_Opening.unity'` justo tras `Entering Playmode` en un check que no es de Act1, es una regresión de T-001: repórtala.
 - Los de Play Mode abren escenas en el editor: tras correrlos comprueba `git status --short`.
 
 ### Formato de salida (para el grep)

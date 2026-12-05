@@ -82,7 +82,7 @@ namespace DarkFantasyGD.EditorTools
 
             EditorApplication.update -= WaitThenEnterPlaymode;
             SessionState.SetBool(PendingEnterKey, false);
-            EditorApplication.EnterPlaymode();
+            PlayModeStartScene.EnterPlaymodeInOpenScene();
         }
 
         private static void OnPlayModeChanged(PlayModeStateChange change)
