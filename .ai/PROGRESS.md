@@ -232,3 +232,77 @@ Rama: `feat/player-movement-dash`.
 - Pendientes de Kip: "señala cosas" y "duerme lejos si March es despiadado".
 - `CampLoopData` vive en `Core` (no en `Camp`) para que `Raid` no dependa de `Camp`.
 - `RunSession` tiene un contador estático de época (único estado estático de gameplay permitido), justificado en el código.
+
+## Acto I — Tarea 3 (2026-12-05)
+
+Cubre el encargo 1 (apertura como Kip, llegada a Camp y primera visión de Tessa) y el encargo 2 (incursión con enemigo con peso, flashback y cierre). Todos los visuales son placeholder.
+
+### Archivos
+
+Core (encargo 1): `Act1Step`, `Act1WeightyOutcome`; `RunSession` ganó `Act1Step`, `FirstWeightyOutcome`, `RaidsBegun`, `PendingOpeningArrival`, `AdvanceAct1`, `RecordFirstWeightyOutcome` y el evento `Act1Changed`; `SceneExit` ganó `SetSceneOverride`/`ClearSceneOverride`/`CurrentTargetSceneName`.
+
+Story (`Assets/Scripts/Story/`, namespace `DarkFantasyGD.Story`):
+- Encargo 1: `Act1Data`, `Act1OpeningDirector`, `OpeningPhase`, `OpeningMarchFigure`, `KipPlayerController`, `FirstVision`, `VisionPhase`, `Act1CampRouter`.
+- Encargo 2: `Act1RaidDirector`, `BeggingVisual`, `PaleMarks`, `FlashbackDirector`, `MalenAlly`, `Act1ClosingDirector`, `ClosingPhase`, `ClosingMalenAction`, `ClosingSubtitle`.
+- Modificados por el encargo 2: `Act1Data` (campos nuevos, todos PROPUESTA, más `EndCardText`) y `Player/PlayerFeedbackTint` (solo cuatro getters de solo lectura: `ParryWindowColor`, `ParryRecoveryColor`, `DeflectFlashColor`, `DeflectFlashDuration`, para que Malen haga el mismo parry con los mismos colores).
+
+Editor: `DevSetupAct1.cs`, `DevSetupAct1Story.cs`, `Act1Checks.cs`, `Act1PlaymodeChecks.cs`, `Act1StoryChecks.cs`, `Act1StoryPlaymodeChecks.cs`.
+
+Datos/escenas generados por los setups: `Assets/Data/Story/{DefaultAct1,Act1CommonEnemyHealth,Act1WeightyEnemyHealth}.asset`; escenas `Act1_Opening`, `Act1_Raid`, `Act1_Flashback`, `Act1_Closing` en `Assets/Scenes/Levels/` (las tres últimas, al final de Build Settings sin mover índices). Nada se editó a mano.
+
+### Menús de setup y checks
+
+- `DarkFantasyGD/Setup Act1 Opening` (apertura, visión y enrutado de Camp) y `DarkFantasyGD/Setup Act1 Story` (Raid, Flashback y Closing). Idempotentes: la segunda ejecución da `0 cambio(s)`. Si falta la apertura, `Setup Act1 Story` la ejecuta antes.
+- `DarkFantasyGD/Checks/Act1`, `Act1 (Play Mode)` (encargo 1) y `Act1 Story`, `Act1 Story (Play Mode)` (encargo 2). Por línea de comandos: `Act1Checks.RunAct1Checks`, `Act1Checks.RunAct1PlaymodeChecks`, `Act1StoryChecks.RunAct1StoryChecks`, `Act1StoryChecks.RunAct1StoryPlaymodeChecks`.
+- Los checks de Play Mode del encargo 2 dirigen el combate por la API pública (`TryStartParry`, `StrikeNow`, `TryExecute`, `TrySpare`), como ya hacían los checks de combate: no dependen del foco de la ventana. El movimiento de March en el cierre usa un teclado virtual del Input System para comprobar con entrada real que el bloqueo funciona; `InputSettings` se guarda y se restaura.
+
+### Cómo probar el recorrido completo en Unity
+
+1. Menús: `Setup Enemy Test`, `Setup Health Test`, `Setup Morality Test`, `Setup Camp Scene`, `Setup Camp Loop (TestLighting)`, `Setup Act1 Opening`, `Setup Act1 Story`.
+2. Abrir `Act1_Opening` y Play: Kip (WASD) llega a March, duda, lo agarra manteniendo E y lo arrastra al refugio (marcador del borde izquierdo).
+3. Llegada a Camp (March tendido, sin pérdida). Quedarse tranquilo unos segundos: aparece la primera visión de Tessa (~4 s, input bloqueado).
+4. Salir por el marcador verde del Camp: ahora lleva a `Act1_Raid` (mientras el acto no esté cerrado).
+5. `Act1_Raid`: un enemigo común y, al derrotarlo, el enemigo con peso (marcas pálidas). Parry perfecto (K o botón derecho) justo cuando golpea: suplica de rodillas y 1 s de cámara lenta. Mantener ataque = rematar; parry cerca = perdonar. No hacer nada: se recupera y sigue. Tras decidir aparece la salida gris al borde derecho. Si March muere antes, Kip lo rescata y la salida de Camp vuelve a `Act1_Raid`.
+6. `Act1_Flashback` (tinte cálido, sin Kip): tres enemigos comunes, Malen pelea y hace el parry con los mismos colores que el de March. La moral no cambia. Si March cae se recarga el flashback. Al vencer a todos: fundido y `Act1_Closing`.
+7. `Act1_Closing`: caminar a la derecha; al acercarse a la persona arrodillada se bloquea el input, Malen hace lo contrario de lo elegido, aparece la línea, Malen se va, «Fin del Acto I», fundido y Camp (llegada normal, la salida vuelve a TestLighting).
+8. Abrir `Act1_Closing` o `Act1_Flashback` directamente es válido: sin decisión previa el cierre usa `Act1Data.DebugDefaultOutcome`.
+
+### Decisiones
+
+Encargo 1:
+- March de la apertura es un visual (`OpeningMarchFigure`), no un `PlayerController`.
+- La duda de Kip ante March va en tres tramos (retroceso, pausa, reacercamiento) con el control bloqueado.
+- El agarre exige mantener E (`PlayerInputReader` ganó Interact; se consulta, sin eventos).
+- La visión marca `VisionSeen` al empezar y es elegible solo si `RaidsBegun == 0`.
+- `SceneExit` tiene una salvaguarda: si el destino con override no está en Build Settings, carga el de `CampLoopData`.
+- `RunSession` ganó `RaidsBegun` y `PendingOpeningArrival`; `CampPlaymodeChecks` cierra el acto al empezar para que la salida de Camp no vaya a `Act1_Raid` durante los checks antiguos.
+- Disparadores neutros (sin texto) en lugar del anillo de cobre y de la palabra «hermano»: PENDIENTE del GDD.
+
+Encargo 2:
+- `Act1RaidDirector` hace `BeginRaid` y no se usa `RaidDirector`, porque este dibuja un contador de chatarra con OnGUI y el único texto permitido en el acto es la línea de Malen y el placeholder de fin. Tampoco hay `MercyPromptPlaceholder`. La salida al flashback es un `SceneExit` de destino Camp con override a `Act1_Flashback`: así reutiliza `EndRaidAlive` sin tocar `SceneExit`.
+- La decisión se registra al escuchar `TrainingAttacker.MercyResolved` del enemigo con peso (remate o perdón explícito). Si el enemigo con peso muere por daño sin remate ni perdón, no hay decisión: el director lo restaura con `ResetForTest` y el encuentro sigue.
+- Recarga con `WeightyDecided` o más: el enemigo con peso no aparece y la salida está activa desde el principio.
+- Flashback: la moral no cambia porque la escena no tiene `PlayerMorality` (el campo es opcional en `PlayerController`: remate y perdón ocurren con delta 0). Es el mecanismo más limpio y no toca el código de combate. Consecuencia: en el flashback March usa el estilo moral neutro; sin Resplandor ni chatarra. Los checks lo verifican (delta 0 y moral de sesión intacta).
+- Malen (flashback, PROPUESTA): marcas pálidas más leves (factor 0.35 sobre la opacidad del presente; 0 = ninguna). Sin colisión ni vida: los enemigos solo apuntan a March. Su parry usa el mismo `PlayerParryData` y los colores de `PlayerFeedbackTint` de March (ventana, destello del parry perfecto, recuperación).
+- Muerte en el flashback: se recarga su propia escena (`gameObject.scene.name`); no se toca la sesión.
+- Cierre: el bloqueo se hace desactivando el `PlayerInputReader` de March (sin cambios en Player). Se mantiene bloqueado hasta cargar Camp. El director llama a `MarkStarted` para que la llegada a Camp sea la normal aunque se abra la escena directa. La persona caída se representa con rotación de 90 grados y opacidad baja.
+- El cierre usa el primer resultado con peso registrado; si es `None` usa `Act1Data.DebugDefaultOutcome` (Executed) sin escribirlo en la sesión.
+
+### Valores PROPUESTA (en `Act1Data` salvo indicación)
+
+- Encargo 1: velocidad de Kip, duda (distancia 2.8, retroceso, pausas), agarre (alcance 1.5, 0.8 s manteniendo E), colores y pulso del halo, tiempos de la visión (calma 8 s, quieto 3 s, 4 s de duración, fundidos) y todos sus colores.
+- Incursión: aparición del enemigo con peso 1.5 s después del común; escala de rodillas 0.55; transición 0.25 s; opacidad de marcas 0.75; vida 40 (común) y 50 (con peso) en `Act1CommonEnemyHealth` y `Act1WeightyEnemyHealth`.
+- Flashback: tinte (1, 0.82, 0.55), intensidad 1; retardo de reinicio 1.5 s y de victoria 1.2 s; Malen: velocidad 3, distancia de golpe 1.3, golpe de 8 cada 1.6 s, primer parry a los 2.5 s y luego cada 6 s, desvío al 60 % de la ventana, marcas al 35 %.
+- Cierre: bloqueo a 3.5 unidades de la persona; pausas 1 s y 0.8 s; gesto de Malen 0.6 s; caída 0.8 s; velocidades de salida 2 y 2.2; línea 4 s; «Fin del Acto I» 3 s; resultado de depuración Executed.
+- Maquetación de las tres escenas (posiciones, colores del suelo, bordes): provisional.
+
+### Deuda técnica
+
+- Todos los visuales, textos y colores son placeholder; la reacción de Kip a rematar y perdonar sigue PENDIENTE del GDD.
+- No hay cámara que siga: las escenas del Acto I usan cámara fija de tamaño 6.
+- `Act1RaidDirector` usa `TrainingAttacker.ResetForTest` (nombre de pruebas) para recuperar al enemigo con peso que muere por daño. Convendría un `Revive` público.
+- `WeightyMercySlowMotion.targets` y las listas de enemigos de `MalenAlly` y `FlashbackDirector` son manuales hasta que exista un registro de enemigos.
+- El estado del Acto I solo vive en memoria (sin guardado). Abrir una escena del acto a mano en una sesión nueva depende de los valores por defecto (`DebugDefaultOutcome`).
+- Si el fotograma del editor tarda más de unos 100 ms, el destello del parry de Malen puede coincidir con el inicio del parry y el check de color de arranque fallaría de forma intermitente.
+- Malen tiene movimiento por transform (sin física) y no esquiva obstáculos.
+- Ciclo conceptual de namespaces entre `Story`, `Companion` y `Raid` (no hay asmdefs).

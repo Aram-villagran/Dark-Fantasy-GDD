@@ -13,8 +13,12 @@ namespace DarkFantasyGD.Player
         private InputAction _attackAction;
         private InputAction _parryAction;
         private InputAction _radianceAction;
+        private InputAction _interactAction;
 
         public Vector2 MoveInput { get; private set; }
+
+        /// <summary>True mientras la tecla de interacción (E) está mantenida (se consulta, no emite eventos).</summary>
+        public bool IsInteractHeld => _interactAction != null && _interactAction.enabled && _interactAction.IsPressed();
 
         /// <summary>True mientras el botón de ataque está mantenido.</summary>
         public bool IsAttackHeld => _attackAction != null && _attackAction.IsPressed();
@@ -43,6 +47,7 @@ namespace DarkFantasyGD.Player
             _attackAction.Enable();
             _parryAction.Enable();
             _radianceAction.Enable();
+            _interactAction.Enable();
         }
 
         private void OnDisable()
@@ -72,11 +77,18 @@ namespace DarkFantasyGD.Player
                 _radianceAction.Disable();
             }
 
+            if (_interactAction != null)
+            {
+                _interactAction.Disable();
+            }
+
             MoveInput = Vector2.zero;
         }
 
         private void OnDestroy()
         {
+            _interactAction?.Dispose();
+
             if (_dashAction != null)
             {
                 _dashAction.performed -= HandleDashPerformed;
@@ -160,6 +172,9 @@ namespace DarkFantasyGD.Player
             _radianceAction.AddBinding("<Mouse>/middleButton");
             _radianceAction.performed += HandleRadiancePerformed;
             _radianceAction.canceled += HandleRadianceCanceled;
+
+            _interactAction = new InputAction(name: "Interact", type: InputActionType.Button);
+            _interactAction.AddBinding("<Keyboard>/e");
         }
 
         private void HandleRadiancePerformed(InputAction.CallbackContext context)

@@ -31,6 +31,12 @@ namespace DarkFantasyGD.Camp
         /// <summary>True si se mostró la imagen de apertura (sesión nueva).</summary>
         public bool LastArrivalWasOpening { get; private set; }
 
+        /// <summary>True si March llegó tras la apertura del Acto I (misma imagen que el rescate, pero sin mensaje ni pérdida).</summary>
+        public bool ArrivedAfterAct1Opening { get; private set; }
+
+        /// <summary>Mensaje en pantalla ahora mismo (vacío si no hay; solo el rescate por muerte muestra uno).</summary>
+        public string CurrentMessage => !string.IsNullOrEmpty(_message) && Time.time <= _messageEnd ? _message : string.Empty;
+
         private void Awake()
         {
             if (session == null || loopData == null || march == null || restPoint == null || spawnPoint == null)
@@ -44,10 +50,13 @@ namespace DarkFantasyGD.Camp
         {
             bool newSession = !session.HasStarted;
             ArrivedByRescue = session.ConsumePendingRescue();
-            LastArrivalWasOpening = !ArrivedByRescue && newSession && loopData.WakeInRefugeOnNewSession;
+            // El flag de la apertura del Acto I se consume siempre, aunque coincida con un rescate.
+            bool afterOpening = session.ConsumePendingOpeningArrival();
+            ArrivedAfterAct1Opening = afterOpening && !ArrivedByRescue;
+            LastArrivalWasOpening = !ArrivedByRescue && !ArrivedAfterAct1Opening && newSession && loopData.WakeInRefugeOnNewSession;
             session.MarkStarted();
 
-            if (ArrivedByRescue || LastArrivalWasOpening)
+            if (ArrivedByRescue || LastArrivalWasOpening || ArrivedAfterAct1Opening)
             {
                 PlaceMarch(restPoint.position);
                 march.EnterDowned(loopData.WakeUpDuration, loopData.WakeUpMinBeforeInput);

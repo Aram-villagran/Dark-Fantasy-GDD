@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c237aba3404922f44939e0263800bee7, type: 3}
+  m_Name: DefaultAct1
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Story.Act1Data
+  openingSceneName: Act1_Opening
+  raidSceneName: Act1_Raid
+  flashbackSceneName: Act1_Flashback
+  closingSceneName: Act1_Closing
+  kipMoveSpeed: 4.5
+  kipAcceleration: 35
+  dragSpeedMultiplier: 0.5
+  doubtTriggerDistance: 2.8
+  doubtRetreatDuration: 0.9
+  doubtRetreatSpeed: 1.4
+  doubtPauseDuration: 0.9
+  doubtReapproachDuration: 1.6
+  doubtReapproachSpeed: 1.8
+  grabRange: 1.5
+  grabHoldDuration: 0.8
+  dragHoldDistance: 1.1
+  marchFollowSpeed: 12
+  shelterRadius: 1.3
+  haloColor: {r: 0.82, g: 0.9, b: 1, a: 1}
+  haloAlphaMin: 0.18
+  haloAlphaMax: 0.5
+  glowLightIntensityMin: 0.5
+  glowLightIntensityMax: 1.2
+  glowPulseSpeed: 0.7
+  calmDelay: 8
+  stillTime: 3
+  visionDuration: 4
+  visionFadeIn: 0.9
+  visionFadeOut: 0.9
+  visionOverlayColor: {r: 0.78, g: 0.66, b: 0.5, a: 1}
+  visionOverlayAlpha: 0.55
+  visionFigureColor: {r: 0.95, g: 0.88, b: 0.75, a: 1}
+  visionFigureAlpha: 0.22
+  visionSproutColor: {r: 0.7, g: 0.8, b: 0.55, a: 1}
+  visionHandkerchiefColor: {r: 0.88, g: 0.82, b: 0.72, a: 1}
+  visionStainColor: {r: 0.94, g: 0.95, b: 1, a: 1}
+  visionBlurOffset: 0.22
+  visionShakeAmplitude: 0.05
+  visionShakeFrequency: 9
+  visionSproutSpan: 0.7
+  malenClosingLine: "\xBFTodav\xEDa te acuerdas de c\xF3mo tos\xEDa al final?"

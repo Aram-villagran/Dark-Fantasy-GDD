@@ -17,6 +17,18 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Levels/Camp.unity
     guid: 9673ccf3b79455d449d010d74dafe910
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act1_Opening.unity
+    guid: 1b534900c1a32cc469dac6937ea1ee24
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act1_Raid.unity
+    guid: 7b7d4355b03b9884c82468d9d7832983
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act1_Flashback.unity
+    guid: 2f012a9f6cdad574f88e4b2ff221abde
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act1_Closing.unity
+    guid: e46bbf59ec188c6489f5878780facc27
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

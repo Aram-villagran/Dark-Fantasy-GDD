@@ -27,6 +27,10 @@ namespace DarkFantasyGD.Core
         [NonSerialized] private bool _pendingRescue;
         [NonSerialized] private bool _hasStarted;
         [NonSerialized] private int _lastDeathLoss;
+        [NonSerialized] private Act1Step _act1Step;
+        [NonSerialized] private Act1WeightyOutcome _firstWeightyOutcome;
+        [NonSerialized] private int _raidsBegun;
+        [NonSerialized] private bool _pendingOpeningArrival;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void AdvanceEpoch()
@@ -48,6 +52,67 @@ namespace DarkFantasyGD.Core
         public int LastDeathLoss { get { Sync(); return _lastDeathLoss; } }
 
         public bool PendingRescue { get { Sync(); return _pendingRescue; } }
+
+        /// <summary>Se emite al avanzar el paso del Acto I o al registrar el resultado con peso (con el paso actual).</summary>
+        public event Action<Act1Step> Act1Changed;
+
+        /// <summary>Paso actual del Acto I (solo en memoria).</summary>
+        public Act1Step Act1Step { get { Sync(); return _act1Step; } }
+
+        /// <summary>Resultado de la primera decisión con peso del Acto I (None si aún no ha ocurrido).</summary>
+        public Act1WeightyOutcome FirstWeightyOutcome { get { Sync(); return _firstWeightyOutcome; } }
+
+        /// <summary>Número de incursiones empezadas con BeginRaid en esta sesión (la apertura del Acto I no cuenta).</summary>
+        public int RaidsBegun { get { Sync(); return _raidsBegun; } }
+
+        /// <summary>True si falta mostrar la llegada a Camp tras la apertura del Acto I.</summary>
+        public bool PendingOpeningArrival { get { Sync(); return _pendingOpeningArrival; } }
+
+        /// <summary>
+        /// Avanza el paso del Acto I. Nunca retrocede ni repite: devuelve false si el paso no es posterior al actual.
+        /// </summary>
+        public bool AdvanceAct1(Act1Step step)
+        {
+            Sync();
+            if ((int)step <= (int)_act1Step)
+            {
+                return false;
+            }
+
+            _act1Step = step;
+            Act1Changed?.Invoke(_act1Step);
+            return true;
+        }
+
+        /// <summary>Registra el resultado de la primera decisión con peso. Solo cuenta la primera vez.</summary>
+        public bool RecordFirstWeightyOutcome(Act1WeightyOutcome outcome)
+        {
+            Sync();
+            if (outcome == Act1WeightyOutcome.None || _firstWeightyOutcome != Act1WeightyOutcome.None)
+            {
+                return false;
+            }
+
+            _firstWeightyOutcome = outcome;
+            Act1Changed?.Invoke(_act1Step);
+            return true;
+        }
+
+        /// <summary>Marca que la próxima llegada a Camp es la de la apertura del Acto I (March tendido, sin pérdida).</summary>
+        public void MarkPendingOpeningArrival()
+        {
+            Sync();
+            _pendingOpeningArrival = true;
+        }
+
+        /// <summary>Devuelve true una sola vez si la llegada a Camp es la de la apertura del Acto I.</summary>
+        public bool ConsumePendingOpeningArrival()
+        {
+            Sync();
+            bool pending = _pendingOpeningArrival;
+            _pendingOpeningArrival = false;
+            return pending;
+        }
 
         public bool TryGetMorality(out int value)
         {
@@ -76,6 +141,7 @@ namespace DarkFantasyGD.Core
             Sync();
             _hasStarted = true;
             _raidActive = true;
+            _raidsBegun++;
             _raidScrap = 0;
             ScrapChanged?.Invoke(_raidScrap, _campStash);
         }
@@ -155,6 +221,10 @@ namespace DarkFantasyGD.Core
             _pendingRescue = false;
             _hasStarted = false;
             _lastDeathLoss = 0;
+            _act1Step = Act1Step.NotStarted;
+            _firstWeightyOutcome = Act1WeightyOutcome.None;
+            _raidsBegun = 0;
+            _pendingOpeningArrival = false;
         }
     }
 }

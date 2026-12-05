@@ -34,6 +34,18 @@ namespace DarkFantasyGD.Player
         private float _radianceFlashTimer;
         private float _selfDamageFlashTimer;
 
+        /// <summary>Color de la ventana de parry (lo reutiliza Malen en el flashback para hacer el mismo parry).</summary>
+        public Color ParryWindowColor => parryWindowColor;
+
+        /// <summary>Color de la postura de parry tras cerrarse la ventana.</summary>
+        public Color ParryRecoveryColor => parryRecoveryColor;
+
+        /// <summary>Color del destello al desviar un golpe (parry perfecto).</summary>
+        public Color DeflectFlashColor => deflectFlashColor;
+
+        /// <summary>Segundos que dura el destello al desviar un golpe.</summary>
+        public float DeflectFlashDuration => deflectFlashDuration;
+
         /// <summary>Color aplicado en el último Update (para checks).</summary>
         public Color CurrentColor { get; private set; } = Color.white;
 

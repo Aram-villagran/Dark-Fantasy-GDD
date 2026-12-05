@@ -350,18 +350,29 @@ namespace DarkFantasyGD.EditorTools
                 yield break;
             }
 
+            // El Acto I no forma parte de estas pruebas: se cierra para que ni la visión de Tessa ni el enrutado
+            // hacia Act1_Raid interfieran con el bucle de la Tarea 2.
+            _session.AdvanceAct1(Act1Step.Closed);
+
             yield return CaseOpening();
             yield return CaseKipFollows();
             yield return CaseCampfireLevels();
 
             // Sesión limpia: la salida a la incursión se prueba desde una apertura nueva.
-            _session.ResetForTest();
+            ResetSession();
             yield return LoadScene(CampSceneName);
             FindCampRefs();
             yield return CaseExitToRaid();
             yield return CaseRaidCombatAndKip();
             yield return CaseDeathLoop();
             yield return CaseAliveExit();
+        }
+
+        /// <summary>Sesión limpia con el Acto I cerrado (ver Sequence).</summary>
+        private static void ResetSession()
+        {
+            _session.ResetForTest();
+            _session.AdvanceAct1(Act1Step.Closed);
         }
 
         // a) Sesión nueva: March tendido en el refugio y Kip en su sitio; se levanta tras la duración.
@@ -441,7 +452,7 @@ namespace DarkFantasyGD.EditorTools
                 MoralLevel.WhiteLight, MoralLevel.RustedIron, MoralLevel.WarmAsh, MoralLevel.SereneEmber, MoralLevel.DawnVigil
             };
 
-            _session.ResetForTest();
+            ResetSession();
             yield return LoadScene(CampSceneName);
             FindCampRefs();
 
