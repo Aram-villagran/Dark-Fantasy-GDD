@@ -339,3 +339,7 @@ Todo en `KipData` (Point*), `CameraFollowData` y `Act1Data` (mercyHint*), con To
 - Aviso de piedad: legibilidad, tiempo en pantalla y número de veces.
 - Revivir del enemigo con peso al morir por daño sin decisión.
 - Reacción final de Kip a rematar/perdonar sigue PENDIENTE del GDD.
+
+## Ajuste: escena inicial de Play (2026-12-05)
+
+- `Assets/Scripts/Editor/PlayModeStartScene.cs`: `[InitializeOnLoad]` que fija `EditorSceneManager.playModeStartScene` a `Assets/Scenes/Levels/Act1_Opening.unity`, de modo que Play arranca ahí aunque no haya escena abierta (al salir vuelve la escena abierta). Menú conmutable `DarkFantasyGD/Play desde Act1_Opening` (EditorPrefs `DarkFantasyGD.PlayFromAct1Opening`, activo por defecto). Si la escena no existe avisa una vez con `Debug.LogWarning`.
