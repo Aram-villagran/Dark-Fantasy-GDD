@@ -450,3 +450,26 @@ La cadena `NotStarted → OpeningDone → VisionSeen → WeightyDecided → Flas
 - `PlayModeStartScene.EnterPlaymodeInOpenScene()`: entra en Play en la escena abierta, ignorando `Act1_Opening` mientras dura el check (flag en `SessionState`, sobrevive a la recarga de dominio) y restaura la escena de arranque al volver a modo edición. Los 7 `*PlaymodeChecks` la usan en lugar de `EditorApplication.EnterPlaymode()`. El Play normal del usuario sigue arrancando en `Act1_Opening`.
 - Verificación: `dotnet build` 0 errores; en batchmode los 7 checks de Play Mode (Camp, Parry, Enemy, Health, Morality, Act1, Act1 Story) salen con código 0 y `Fallos: 0`, y solo Act1 (cuya escena es Act1_Opening) carga Act1_Opening.
 - T-002: corregida la nota de la Tarea 4 y la skill tester; los checks de Play Mode sí corren en batchmode sin `-quit`.
+
+## Acto II — Tarea 6 (2026-12-05, sin commitear)
+
+### Qué se hizo
+- **Runtime** (`Core` y `Story`): `Act2Step` y `RunSession.AdvanceAct2/Act2Changed`; `Act2Data`, `Act2RaidZoneData`, `Act2EntryGuard`, `Act2CampRouter`, `Act2RaidDirector` (N comunes + enemigo con peso), `Act2MalenDirector` (+ `Act2MalenPhase`) y `Act2RevelationDirector` (+ `Act2RevelationPhase`). No se tocó nada del Acto I (ni `Act1CampRouter`, moral, Kip o campamento).
+- **Editor**: `DevSetupAct2` (menú `DarkFantasyGD/Setup Act2`, idempotente) crea los assets y las escenas Act2_Grieta, Act2_Malen, Act2_Monasterio y Act2_Revelation, las añade a Build Settings tras las del Acto I y añade `Act2CampRouter` a Camp.
+- **Checks**: `Act2Checks` (estático, `Checks/Act2`) y `Act2PlaymodeChecks` (`Checks/Act2 (Play Mode)`: perdonar en la Grieta, rematar en el Monasterio, revivir sin decisión, Malen con compuerta y reinicio por muerte, revelación en dos tiempos y router de Camp). Malen y la revelación aceleran tiempos con una copia en memoria de `Act2Data`.
+- **Checks existentes ajustados** (cambio de comportamiento intencionado: tras cerrar el Acto I la salida de Camp va a Act2_Grieta): `Act1PlaymodeChecks.CaseExitRouting`, `CampPlaymodeChecks` (cierran también el Acto II en `Sequence` y `ResetSession`) y `Act1StoryPlaymodeChecks` (cierre).
+
+### Flujo de escenas
+Camp -> Act2_Grieta (incursión; decide `GrietaDecided`) -> Act2_Malen (se juega como Malen; `MalenSceneDone`) -> Camp -> Act2_Monasterio (incursión; `MonasteryDecided`) -> Act2_Revelation (corrección del recuerdo `MemoryCorrected`, visión nítida de Tessa, «Fin del Acto II», `Closed`) -> Camp (la salida vuelve a la escena de `CampLoopData`). No hay Acto III.
+
+### Valores editables
+- `Assets/Data/Story/DefaultAct2.asset` (Act2Data): nombres de escena, depuración `assumeAct1ClosedOnDirectOpen`, tinte/luz/tiempos de la escena de Malen, línea de Malen, líneas de corrección, distancias y luces de la revelación y de la visión, marcas de Tessa, cartel.
+- `Assets/Data/Story/Act2GrietaZone.asset` y `Act2MonasteryZone.asset` (Act2RaidZoneData): escena de salida, paso que completan, retardo de aparición, nombre del enemigo con peso y luz de zona. Vida del enemigo con peso: `Act2WeightyEnemyHealth.asset`.
+
+### Decisiones / desviaciones
+- El cartel «Fin del Acto II» se muestra antes del fundido final (el fundido OnGUI taparía el texto); `Closed` se avanza al acabar el cartel.
+- El tinte de Malen se serializa en su SpriteRenderer porque `PlayerFeedbackTint` captura el color base en Awake.
+
+### Pendiente
+- Ejecutar `DarkFantasyGD/Setup Act2` en Unity (y repetirlo: debe dar 0 cambios), luego `Checks/Act2`, `Checks/Act2 (Play Mode)` y los checks de Acto I/Camp ajustados.
+- Probar a mano la sensación de la escena de Malen (compuerta, herido, línea), la revelación y la visión de Tessa.

@@ -28,6 +28,7 @@ namespace DarkFantasyGD.Core
         [NonSerialized] private bool _hasStarted;
         [NonSerialized] private int _lastDeathLoss;
         [NonSerialized] private Act1Step _act1Step;
+        [NonSerialized] private Act2Step _act2Step;
         [NonSerialized] private Act1WeightyOutcome _firstWeightyOutcome;
         [NonSerialized] private int _raidsBegun;
         [NonSerialized] private bool _pendingOpeningArrival;
@@ -58,6 +59,28 @@ namespace DarkFantasyGD.Core
 
         /// <summary>Paso actual del Acto I (solo en memoria).</summary>
         public Act1Step Act1Step { get { Sync(); return _act1Step; } }
+
+        /// <summary>Se emite al avanzar el paso del Acto II (con el paso actual).</summary>
+        public event Action<Act2Step> Act2Changed;
+
+        /// <summary>Paso actual del Acto II (solo en memoria).</summary>
+        public Act2Step Act2Step { get { Sync(); return _act2Step; } }
+
+        /// <summary>
+        /// Avanza el paso del Acto II. Nunca retrocede ni repite: devuelve false si el paso no es posterior al actual.
+        /// </summary>
+        public bool AdvanceAct2(Act2Step step)
+        {
+            Sync();
+            if ((int)step <= (int)_act2Step)
+            {
+                return false;
+            }
+
+            _act2Step = step;
+            Act2Changed?.Invoke(_act2Step);
+            return true;
+        }
 
         /// <summary>Resultado de la primera decisión con peso del Acto I (None si aún no ha ocurrido).</summary>
         public Act1WeightyOutcome FirstWeightyOutcome { get { Sync(); return _firstWeightyOutcome; } }
@@ -222,6 +245,7 @@ namespace DarkFantasyGD.Core
             _hasStarted = false;
             _lastDeathLoss = 0;
             _act1Step = Act1Step.NotStarted;
+            _act2Step = Act2Step.NotStarted;
             _firstWeightyOutcome = Act1WeightyOutcome.None;
             _raidsBegun = 0;
             _pendingOpeningArrival = false;

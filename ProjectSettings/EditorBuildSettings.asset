@@ -29,6 +29,18 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Levels/Act1_Closing.unity
     guid: e46bbf59ec188c6489f5878780facc27
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act2_Grieta.unity
+    guid: 00ae7414678cc8348993020022ae2bc9
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act2_Malen.unity
+    guid: 4fa8af8fb7367114c915f81a4222d696
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act2_Monasterio.unity
+    guid: 663d8296c7a6e4c48923d876239e244d
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act2_Revelation.unity
+    guid: 70c628fb6d6a9f040ba438e225103533
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

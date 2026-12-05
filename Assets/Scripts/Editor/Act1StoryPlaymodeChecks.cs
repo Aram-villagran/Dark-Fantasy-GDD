@@ -1062,8 +1062,10 @@ namespace DarkFantasyGD.EditorTools
             Check("Camp tras el cierre: llegada normal, sin rescate ni apertura ni pérdida",
                 arrival != null && !arrival.ArrivedByRescue && !arrival.ArrivedAfterAct1Opening && !arrival.LastArrivalWasOpening
                 && !campMarch.IsDowned && _session.LastDeathLoss == 0 && string.IsNullOrEmpty(arrival.CurrentMessage));
-            Check("Camp tras el cierre: con el acto cerrado la salida vuelve a la de CampLoopData",
-                _session.Act1Step == Act1Step.Closed && exit != null && exit.CurrentTargetSceneName == _loopData.RaidSceneName);
+            Act2Data act2Data = AssetDatabase.LoadAssetAtPath<Act2Data>(DevSetup.Act2DataAssetPath);
+            Check("Camp tras el cierre: con el Acto I cerrado la salida lleva a Act2_Grieta",
+                _session.Act1Step == Act1Step.Closed && exit != null && act2Data != null
+                && exit.CurrentTargetSceneName == act2Data.GrietaSceneName);
             Check("el cierre pasa por todas las fases en orden", PhasesInOrder());
         }
 

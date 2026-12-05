@@ -693,7 +693,12 @@ namespace DarkFantasyGD.EditorTools
             Check("Act1_Raid no es TestLighting", _data.RaidSceneName != _loopData.RaidSceneName);
 
             Check("AdvanceAct1(Closed) cierra el acto", _session.AdvanceAct1(Act1Step.Closed));
-            Check("con el acto cerrado la salida vuelve a la escena de CampLoopData",
+            // Cambio intencionado: con el Acto I cerrado la salida lleva ahora al Acto II (Act2CampRouter).
+            Act2Data act2Data = AssetDatabase.LoadAssetAtPath<Act2Data>(DevSetup.Act2DataAssetPath);
+            Check("con el Acto I cerrado la salida lleva a Act2_Grieta",
+                act2Data != null && _exit.CurrentTargetSceneName == act2Data.GrietaSceneName);
+            Check("AdvanceAct2(Closed) cierra el Acto II", _session.AdvanceAct2(Act2Step.Closed));
+            Check("con ambos actos cerrados la salida vuelve a la escena de CampLoopData",
                 _exit.CurrentTargetSceneName == _loopData.RaidSceneName && _router.TargetSceneName == _loopData.RaidSceneName);
 
             Vector2 exitPos = _exit.transform.position;
