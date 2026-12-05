@@ -306,3 +306,36 @@ Encargo 2:
 - Si el fotograma del editor tarda más de unos 100 ms, el destello del parry de Malen puede coincidir con el inicio del parry y el check de color de arranque fallaría de forma intermitente.
 - Malen tiene movimiento por transform (sin física) y no esquiva obstáculos.
 - Ciclo conceptual de namespaces entre `Story`, `Companion` y `Raid` (no hay asmdefs).
+
+## Tarea 4 - Pulido del Acto I (2026-12-05)
+
+### Hecho
+
+- Cámara: `CameraFollow2D` + `CameraFollowData` (`Assets/Scripts/CameraRig/`), añadida y cableada en Camp y las cuatro escenas del Acto I por `DevSetup.EnsureCameraFollow` (límites por objeto o rectángulo en Camp).
+- Kip señala: nuevo estado `KipState.Point`, campos `pointTargets` en `KipCompanion` y parámetros `Point*` en `KipData` (distancia de disparo, distancia de parada, distancia mínima a peligros, velocidad, tiempo de gesto, cooldown, saltito, inclinación, tinte). Evento `KipCompanion.PointedAt(Transform)`.
+  - Prioridad: Rescue > React > Hide > Point > Scavenge > Follow. Point va por encima de Scavenge para que Kip avise de la chatarra antes de recogerla; el cooldown por objetivo (20 s) evita el bucle.
+  - Si March está a menos de `pointTriggerDistance` (6) de un objetivo activo y sin cooldown, Kip va a `pointStandDistance` (1.4), se detiene `pointHoldTime` (1.4 s) con un gesto placeholder (tinte, saltito, inclinación hacia el objetivo; sin UI ni texto) y vuelve a Follow. Se abandona si March se aleja más de 1.5 x el disparo o el objetivo deja de estar disponible.
+  - Objetivos peligrosos (cualquier `ICombatThreat`, p. ej. el enemigo con peso): Kip se planta sobre el segmento March-enemigo, a no más de `hideDistance` de March y sin bajar de `pointDangerDistance` (4) del enemigo. Nunca ataca.
+  - Los objetivos inactivos u ocultos (enemigo con peso y salida hasta decidir) se ignoran; sin Find.
+- Revivir propio: `TrainingAttacker.ProtectFromUnresolvedDeath` y `ReviveAfterUnresolvedDeath` sustituyen a `ResetForTest` en `Act1RaidDirector` (cierra la deuda anterior).
+- Aviso mínimo: `MercyHint` (en `Raid_Act1Director`), línea tenue sin caja cuando el enemigo con peso está vulnerable, limitada a `Act1Data.MercyHintMaxShows` veces; valores `mercyHint*` en `Act1Data`.
+- Herramientas: menú `DarkFantasyGD/Setup Act1 Polish` (cámara en las 5 escenas + `pointTargets` de Kip y `MercyHint` en Act1_Raid), idempotente; `SetupRaidScene` también llama a `EnsureRaidPolish`. Checks nuevos en `Act1StoryChecks` (pointTargets y MercyHint) y `CameraFollowChecks`.
+- Camp: no se añadieron `pointTargets` (no hay objetivos de interés claros; Kip allí no tiene chatarra).
+
+### Valores editables (PROPUESTA)
+
+Todo en `KipData` (Point*), `CameraFollowData` y `Act1Data` (mercyHint*), con Tooltip y Min.
+
+### Verificación
+
+- `dotnet build Assembly-CSharp-Editor.csproj`: 0 errores (solo avisos CS0649 de campos serializados). csproj restaurados.
+- Unity batchmode (proyecto cerrado): `SetupAct1Polish` 29 cambios la primera vez y 0 la segunda (idempotente). Checks estáticos con 0 fallos: CameraFollowChecks, Act1StoryChecks (incluye los nuevos), Act1Checks, CampChecks, MoralityChecks.
+- Los checks de Play Mode no se ejecutan en batchmode; los Act1/Story ya no dependen de `ResetForTest` del atacante.
+
+### Pendiente de prueba humana
+
+- Ver en Play Mode: el gesto de Kip (se nota o es excesivo), que señale chatarra, salida y enemigo con peso a buena distancia y sin estorbar, y que el cooldown no resulte pesado.
+- Sensación de la cámara (suavizado, límites) en las cinco escenas.
+- Aviso de piedad: legibilidad, tiempo en pantalla y número de veces.
+- Revivir del enemigo con peso al morir por daño sin decisión.
+- Reacción final de Kip a rematar/perdonar sigue PENDIENTE del GDD.

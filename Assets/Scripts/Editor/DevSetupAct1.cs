@@ -249,6 +249,8 @@ namespace DarkFantasyGD.EditorTools
             AssignReference(director, "shelterPoint", shelter.transform, ref changes);
             AssignReference(director, "fade", fade, ref changes);
 
+            EnsureCameraFollow(scene, Act1OpeningScenePath, ref changes);
+
             if (!exists)
             {
                 if (!EditorSceneManager.SaveScene(scene, Act1OpeningScenePath))

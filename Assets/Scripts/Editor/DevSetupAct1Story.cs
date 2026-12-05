@@ -659,6 +659,8 @@ namespace DarkFantasyGD.EditorTools
             AssignReference(director, "weightyEnemy", weighty, ref changes);
             AssignReference(director, "flashbackExit", exit, ref changes);
 
+            EnsureCameraFollow(scene, Act1RaidScenePath, ref changes);
+            EnsureRaidPolish(scene, ref changes);
             return SaveStoryScene(scene, Act1RaidScenePath, existed, before, changes);
         }
 
@@ -769,6 +771,7 @@ namespace DarkFantasyGD.EditorTools
             AssignReference(director, "tintLight", tintLight, ref changes);
             EnsureObjectArrayExact(director, "enemies", enemies.ToArray(), ref changes);
 
+            EnsureCameraFollow(scene, Act1FlashbackScenePath, ref changes);
             return SaveStoryScene(scene, Act1FlashbackScenePath, existed, before, changes);
         }
 
@@ -921,6 +924,7 @@ namespace DarkFantasyGD.EditorTools
             AssignReference(director, "endCard", endCard, ref changes);
             AssignReference(director, "fade", fade, ref changes);
 
+            EnsureCameraFollow(scene, Act1ClosingScenePath, ref changes);
             return SaveStoryScene(scene, Act1ClosingScenePath, existed, before, changes);
         }
     }

@@ -157,10 +157,49 @@ namespace DarkFantasyGD.Combat
         }
 
         /// <summary>
+        /// Si es true y el enemigo es con peso, el daño común nunca baja su vida de 1: la única forma de
+        /// matarlo es rematar (TryExecute), porque la decisión de rematar o perdonar es obligatoria.
+        /// Lo activa la narrativa (Act1RaidDirector); por defecto es false y no cambia el resto de escenas.
+        /// </summary>
+        public bool ProtectFromUnresolvedDeath { get; set; }
+
+        /// <summary>
         /// Restaura el enemigo para reusarlo en la escena de prueba: vida llena, posición inicial,
-        /// fase Idle, color y colliders.
+        /// fase Idle, color y colliders. Solo para pruebas y MoralityDebugPanel; la narrativa usa
+        /// <see cref="ReviveAfterUnresolvedDeath"/>.
         /// </summary>
         public void ResetForTest()
+        {
+            RestoreAfterDeath();
+
+            transform.position = _startPosition;
+            if (body != null)
+            {
+                body.position = _startPosition;
+            }
+
+            SetPhase(Phase.Idle, 0f);
+        }
+
+        /// <summary>
+        /// Uso narrativo: un enemigo con peso no puede morir por daño común, porque la decisión de rematar
+        /// o perdonar es obligatoria. Si aun así llega a la fase Dead sin decisión, se reincorpora donde cayó
+        /// (sin teletransporte) con la vida llena y directamente vulnerable (suplicando), para que el
+        /// jugador pueda decidir. No hace nada si no está muerto.
+        /// </summary>
+        public void ReviveAfterUnresolvedDeath()
+        {
+            if (_phase != Phase.Dead)
+            {
+                return;
+            }
+
+            RestoreAfterDeath();
+            SetPhase(Phase.Stunned, data.StunOnParry);
+        }
+
+        /// <summary>Restaura vida, colliders, color, velocidad y temporizadores (lógica común de reinicio y revivir).</summary>
+        private void RestoreAfterDeath()
         {
             _knockbackEndTime = float.NegativeInfinity;
             _hitFlashTimer = 0f;
@@ -176,15 +215,12 @@ namespace DarkFantasyGD.Combat
                 health.ResetHealth();
             }
 
-            transform.position = _startPosition;
             if (body != null)
             {
-                body.position = _startPosition;
                 body.linearVelocity = Vector2.zero;
             }
 
             HideIndicators();
-            SetPhase(Phase.Idle, 0f);
 
             if (spriteRenderer != null)
             {
@@ -386,7 +422,14 @@ namespace DarkFantasyGD.Combat
             // Si la vida llega a 0, Health.Died lanza HandleDied de forma síncrona.
             if (health != null)
             {
-                health.TryTakeDamage(hit.Damage);
+                float damage = hit.Damage;
+                if (ProtectFromUnresolvedDeath && Weight == EnemyWeight.Weighty)
+                {
+                    // Deja siempre al menos 1 de vida: solo un remate puede matarlo.
+                    damage = Mathf.Min(damage, health.Current - 1f);
+                }
+
+                health.TryTakeDamage(damage);
             }
 
             return HitResult.Hit;

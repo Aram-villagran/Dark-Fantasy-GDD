@@ -93,6 +93,24 @@ namespace DarkFantasyGD.Story
         [Tooltip("Segundos (tiempo real) que tarda en agacharse o levantarse.")]
         [SerializeField, Min(0f)] private float kneelTransitionDuration = 0.25f;
 
+        [Header("Aviso de rematar/perdonar en Act1_Raid (PROPUESTA)")]
+        [Tooltip("Línea discreta que se muestra mientras el enemigo con peso está vulnerable. Sin menú ni caja.")]
+        [SerializeField] private string mercyHintText = "Mantén ataque — rematar   ·   Parry — perdonar";
+        [Tooltip("Color apagado del texto (el alfa lo marca MercyHintMaxAlpha).")]
+        [SerializeField] private Color mercyHintColor = new Color(0.78f, 0.76f, 0.72f, 1f);
+        [Tooltip("Opacidad máxima del aviso.")]
+        [SerializeField, Range(0f, 1f)] private float mercyHintMaxAlpha = 0.55f;
+        [Tooltip("Segundos (tiempo real) del fundido de entrada.")]
+        [SerializeField, Min(0f)] private float mercyHintFadeIn = 0.35f;
+        [Tooltip("Segundos (tiempo real) del fundido de salida.")]
+        [SerializeField, Min(0f)] private float mercyHintFadeOut = 0.25f;
+        [Tooltip("Tamaño de fuente en píxeles para una pantalla de 1080 de alto (se escala con la resolución).")]
+        [SerializeField, Min(6)] private int mercyHintFontSize = 18;
+        [Tooltip("Posición vertical del texto: fracción de la altura de pantalla desde arriba (0.9 = abajo).")]
+        [SerializeField, Range(0f, 1f)] private float mercyHintScreenY = 0.9f;
+        [Tooltip("Veces que se muestra el aviso por incursión (0 = nunca).")]
+        [SerializeField, Min(0)] private int mercyHintMaxShows = 1;
+
         [Header("Flashback Act1_Flashback (PROPUESTA)")]
         [Tooltip("Tinte global del flashback: nítido, pero de un color distinto al presente (azul oscuro).")]
         [SerializeField] private Color flashbackTintColor = new Color(1f, 0.82f, 0.55f, 1f);
@@ -181,6 +199,15 @@ namespace DarkFantasyGD.Story
         public float WeightySpawnDelay => weightySpawnDelay;
         public float KneelScaleY => kneelScaleY;
         public float KneelTransitionDuration => kneelTransitionDuration;
+
+        public string MercyHintText => mercyHintText;
+        public Color MercyHintColor => mercyHintColor;
+        public float MercyHintMaxAlpha => mercyHintMaxAlpha;
+        public float MercyHintFadeIn => mercyHintFadeIn;
+        public float MercyHintFadeOut => mercyHintFadeOut;
+        public int MercyHintFontSize => mercyHintFontSize;
+        public float MercyHintScreenY => mercyHintScreenY;
+        public int MercyHintMaxShows => mercyHintMaxShows;
 
         public Color FlashbackTintColor => flashbackTintColor;
         public float FlashbackTintIntensity => flashbackTintIntensity;

@@ -8,6 +8,8 @@ namespace DarkFantasyGD.Companion
         Hide,
         Scavenge,
         React,
-        Rescue
+        Rescue,
+        /// <summary>Señala un objetivo de interés (chatarra, salida o enemigo con peso) sin pelear.</summary>
+        Point
     }
 }

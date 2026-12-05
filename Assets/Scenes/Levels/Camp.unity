@@ -1056,6 +1056,7 @@ MonoBehaviour:
   visual: {fileID: 656745490}
   threatSources: []
   scavengeTargets: []
+  pointTargets: []
 --- !u!212 &656745490
 SpriteRenderer:
   serializedVersion: 3
@@ -3373,6 +3374,7 @@ GameObject:
   - component: {fileID: 1658491582}
   - component: {fileID: 1658491581}
   - component: {fileID: 1658491580}
+  - component: {fileID: 1658491584}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -3498,6 +3500,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1658491584
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1658491579}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5cb6ee716587674ab5c8e9147026990, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.CameraRig.CameraFollow2D
+  data: {fileID: 11400000, guid: fbf5c73a501b09841bc70e6a30af3833, type: 2}
+  primaryTarget: {fileID: 283962953}
+  companionTarget: {fileID: 656745494}
+  boundsRoot: {fileID: 0}
+  useFallbackBounds: 1
+  fallbackBounds:
+    serializedVersion: 2
+    x: -12
+    y: -7
+    width: 24
+    height: 14
 --- !u!1 &1694985184
 GameObject:
   m_ObjectHideFlags: 0

@@ -822,6 +822,7 @@ GameObject:
   - component: {fileID: 844613381}
   - component: {fileID: 844613380}
   - component: {fileID: 844613379}
+  - component: {fileID: 844613383}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -947,6 +948,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &844613383
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 844613378}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5cb6ee716587674ab5c8e9147026990, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.CameraRig.CameraFollow2D
+  data: {fileID: 11400000, guid: fbf5c73a501b09841bc70e6a30af3833, type: 2}
+  primaryTarget: {fileID: 1358128533}
+  companionTarget: {fileID: 0}
+  boundsRoot: {fileID: 1588066129}
+  useFallbackBounds: 0
+  fallbackBounds:
+    serializedVersion: 2
+    x: -12
+    y: -7
+    width: 24
+    height: 14
 --- !u!1 &881598432
 GameObject:
   m_ObjectHideFlags: 0

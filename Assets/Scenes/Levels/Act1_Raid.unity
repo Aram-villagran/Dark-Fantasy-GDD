@@ -703,6 +703,12 @@ MonoBehaviour:
   - {fileID: 449449276}
   - {fileID: 1832438628}
   - {fileID: 35902115}
+  pointTargets:
+  - {fileID: 449449279}
+  - {fileID: 1832438631}
+  - {fileID: 35902118}
+  - {fileID: 1375341612}
+  - {fileID: 1429489204}
 --- !u!212 &371146106
 SpriteRenderer:
   serializedVersion: 3
@@ -1525,6 +1531,7 @@ GameObject:
   - component: {fileID: 514799961}
   - component: {fileID: 514799960}
   - component: {fileID: 514799959}
+  - component: {fileID: 514799963}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -1650,6 +1657,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &514799963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 514799958}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5cb6ee716587674ab5c8e9147026990, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.CameraRig.CameraFollow2D
+  data: {fileID: 11400000, guid: fbf5c73a501b09841bc70e6a30af3833, type: 2}
+  primaryTarget: {fileID: 401279057}
+  companionTarget: {fileID: 371146110}
+  boundsRoot: {fileID: 197226199}
+  useFallbackBounds: 0
+  fallbackBounds:
+    serializedVersion: 2
+    x: -12
+    y: -7
+    width: 24
+    height: 14
 --- !u!1 &537517850
 GameObject:
   m_ObjectHideFlags: 0
@@ -2547,6 +2577,7 @@ GameObject:
   m_Component:
   - component: {fileID: 851017865}
   - component: {fileID: 851017864}
+  - component: {fileID: 851017866}
   m_Layer: 0
   m_Name: Raid_Act1Director
   m_TagString: Untagged
@@ -2587,6 +2618,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &851017866
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 851017863}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c8433f0a4b71cb4987923bb10e46ba2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Story.MercyHint
+  data: {fileID: 11400000, guid: 600c16a87a32b95439bb5d3367b6a284, type: 2}
+  attacker: {fileID: 1429489202}
 --- !u!1 &1060618557
 GameObject:
   m_ObjectHideFlags: 0

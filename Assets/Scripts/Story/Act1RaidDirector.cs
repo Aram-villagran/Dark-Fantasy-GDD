@@ -94,6 +94,9 @@ namespace DarkFantasyGD.Story
 
             flashbackExit.SetSceneOverride(data.FlashbackSceneName);
 
+            // Prevención: el daño común no mata al enemigo con peso (solo el remate). El revivir de Update es la red de seguridad.
+            weightyEnemy.ProtectFromUnresolvedDeath = true;
+
             if (session.Act1Step >= Act1Step.WeightyDecided)
             {
                 // Recarga tras decidir: no hay enemigo con peso y la salida está lista.
@@ -110,14 +113,14 @@ namespace DarkFantasyGD.Story
 
         private void Update()
         {
-            // Si el enemigo con peso muere por daño (sin remate ni perdón) no hay decisión: se recupera.
+            // Red de seguridad: si el enemigo con peso muere sin remate ni perdón no hay decisión, y se reincorpora suplicando.
             // Se espera un fotograma porque Died se emite antes que MercyResolved en un remate.
             if (_weightyDeathFrame >= 0 && Time.frameCount > _weightyDeathFrame)
             {
                 _weightyDeathFrame = -1;
                 if (!_decided)
                 {
-                    weightyEnemy.ResetForTest();
+                    weightyEnemy.ReviveAfterUnresolvedDeath();
                 }
             }
         }

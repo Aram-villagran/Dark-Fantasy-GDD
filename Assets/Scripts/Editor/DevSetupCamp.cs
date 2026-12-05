@@ -246,6 +246,8 @@ namespace DarkFantasyGD.EditorTools
 
             AssignReference(panel, "morality", morality, ref changes);
 
+            EnsureCameraFollow(scene, CampScenePath, ref changes);
+
             if (!exists)
             {
                 if (!EditorSceneManager.SaveScene(scene, CampScenePath))

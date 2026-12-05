@@ -181,6 +181,25 @@ namespace DarkFantasyGD.EditorTools
             Check("Raid: Kip acompaña con las dos amenazas y chatarra",
                 kip != null && Ref(kip, "data") && Ref(kip, "march") && threats != null && threats.arraySize == 2);
 
+            // Kip señala: la chatarra, la salida y el enemigo con peso (en ese conjunto, sin nulos).
+            SerializedProperty pointTargets = kip != null ? new SerializedObject(kip).FindProperty("pointTargets") : null;
+            bool pointsOk = pointTargets != null && pointTargets.arraySize == CountPickups(scene) + 2;
+            bool hasExit = false;
+            bool hasWeighty = false;
+            for (int i = 0; pointsOk && i < pointTargets.arraySize; i++)
+            {
+                Object element = pointTargets.GetArrayElementAtIndex(i).objectReferenceValue;
+                pointsOk &= element != null;
+                hasExit |= element == exitGo.transform;
+                hasWeighty |= element == weightyGo.transform;
+            }
+
+            Check("Raid: Kip tiene pointTargets (toda la chatarra, la salida y el enemigo con peso)", pointsOk && hasExit && hasWeighty);
+
+            MercyHint hint = director.GetComponent<MercyHint>();
+            Check("Raid: MercyHint en el director con data y el enemigo con peso",
+                hint != null && Ref(hint, "data") && new SerializedObject(hint).FindProperty("attacker").objectReferenceValue == weighty);
+
             RaidDeathLoop deathLoop = Find<RaidDeathLoop>(scene);
             Check("Raid: RaidDeathLoop con todas las referencias",
                 deathLoop != null && Ref(deathLoop, "session") && Ref(deathLoop, "loopData") && Ref(deathLoop, "marchHealth")
