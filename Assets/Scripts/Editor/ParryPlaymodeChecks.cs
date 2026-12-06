@@ -236,17 +236,21 @@ namespace DarkFantasyGD.EditorTools
             _lastStrike = HitResult.Ignored;
             _attacker.StrikeNow();
             Check("golpe frontal en ventana devuelve Parried", _lastStrike == HitResult.Parried);
-            Check("se abre la ventana de contraataque", _player.IsCounterWindowOpen);
+            Check("el parry perfecto a un consciente abre el Veredicto", _player.IsInVerdict && _player.VerdictTarget == _attacker);
             Check("ParriedCount es 1", _attacker.ParriedCount == 1);
             Check("el jugador no queda expuesto", !_player.IsExposed);
 
-            // 2) Contraataque inmediato.
-            Check("TryStartAttack inmediato (contraataque)", _player.TryStartAttack());
-            Check("el contraataque consume la ventana", !_player.IsCounterWindowOpen);
-            Check("multiplicador de contraataque aplicado",
-                Mathf.Approximately(_player.CurrentAttackDamageMultiplier, data.CounterDamageMultiplier));
+            // 2) Durante el Veredicto no hay contraataque ni ataque libre: solo rematar o perdonar.
+            Check("no se puede atacar durante el Veredicto (sin contraataque)", !_player.TryStartAttack());
 
-            // 3) Espera fin del ataque y cooldown de parry.
+            // 3) Sin decidir, la ventana se agota (tiempo real) y el parry deja de dar ventaja: no hay multiplicador x2.
+            yield return WaitUntil(() => !_player.IsInVerdict);
+            yield return WaitUntil(() =>
+                _player.CurrentState == _player.IdleState || _player.CurrentState == _player.MoveState);
+            Check("el ataque tras el parry respeta el cooldown normal (sin salto de cooldown)",
+                _player.TryStartAttack() && !_player.TryStartAttack());
+            Check("sin multiplicador de contraataque",
+                Mathf.Approximately(_player.CurrentAttackDamageMultiplier, _player.Style.DamageMultiplier));
             yield return WaitUntil(() =>
                 _player.CurrentState == _player.IdleState || _player.CurrentState == _player.MoveState);
             yield return Wait(data.ParryCooldown + 0.1f);

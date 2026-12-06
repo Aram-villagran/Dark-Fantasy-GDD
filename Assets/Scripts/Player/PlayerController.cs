@@ -6,7 +6,7 @@ namespace DarkFantasyGD.Player
 {
     [RequireComponent(typeof(Rigidbody2D), typeof(PlayerInputReader))]
     [DisallowMultipleComponent]
-    public sealed class PlayerController : MonoBehaviour, IDamageable
+    public sealed class PlayerController : MonoBehaviour, IDamageable, IVerdictHost
     {
         private const float SortingOrderFactor = 100f;
         private const float InputThresholdSqr = 0.01f;
@@ -33,12 +33,14 @@ namespace DarkFantasyGD.Player
         private float _lastDashTime = float.NegativeInfinity;
         private float _lastAttackTime = float.NegativeInfinity;
         private float _lastParryTime = float.NegativeInfinity;
-        private float _counterWindowEnd = float.NegativeInfinity;
         private Vector2 _knockbackVelocity;
         private float _knockbackEndTime = float.NegativeInfinity;
-        private bool _executeHoldArmed;
-        private float _executeHoldStart;
-        private readonly Collider2D[] _mercyBuffer = new Collider2D[MercyBufferSize];
+        private float _parryBlockedUntil = float.NegativeInfinity;
+        private bool _verdictActive;
+        private TrainingAttacker _verdictTarget;
+        private float _verdictStart;
+        private float _originalTimeScale = 1f;
+        private float _originalFixedDeltaTime = 0.02f;
         private ContactFilter2D _mercyFilter;
         private bool _dashInvulnerable;
         private float _extraInvulnerableUntil = float.NegativeInfinity;
@@ -70,7 +72,7 @@ namespace DarkFantasyGD.Player
         /// <summary>True durante el dash o mientras dure la invulnerabilidad extra por estilo moral.</summary>
         public bool IsInvulnerable => _dashInvulnerable || Time.time < _extraInvulnerableUntil;
 
-        /// <summary>Multiplicador de daño del ataque en curso (>1 si es un contraataque).</summary>
+        /// <summary>Multiplicador de daño del ataque en curso (el del estilo moral; ya no hay contraataque).</summary>
         public float CurrentAttackDamageMultiplier { get; private set; } = 1f;
 
         public PlayerIdleState IdleState { get; private set; }
@@ -82,8 +84,8 @@ namespace DarkFantasyGD.Player
         public PlayerHurtState HurtState { get; private set; }
         public PlayerDeadState DeadState { get; private set; }
         public PlayerDownedState DownedState { get; private set; }
-        public PlayerExecuteState ExecuteState { get; private set; }
         public PlayerSpareState SpareState { get; private set; }
+        public PlayerVerdictState VerdictState { get; private set; }
 
         public Health Health => health;
 
@@ -118,8 +120,15 @@ namespace DarkFantasyGD.Player
             && _stateMachine.CurrentState == ParryState
             && !IsParryWindowActive;
 
-        /// <summary>True mientras se puede lanzar un contraataque tras un parry exitoso.</summary>
-        public bool IsCounterWindowOpen => Time.time <= _counterWindowEnd;
+        /// <summary>True mientras el Veredicto está abierto (cámara lenta; solo se puede rematar o perdonar).</summary>
+        public bool IsInVerdict => _verdictActive;
+
+        /// <summary>Enemigo sobre el que se decide durante el Veredicto (null fuera de él).</summary>
+        public TrainingAttacker VerdictTarget => _verdictTarget;
+
+        /// <summary>True en los primeros instantes del Veredicto, cuando Q y R se descartan.</summary>
+        public bool IsVerdictInputLocked =>
+            _verdictActive && mercyData != null && Time.unscaledTime - _verdictStart < mercyData.VerdictInputLock;
 
         /// <summary>True mientras March está expuesto por un parry fallido.</summary>
         public bool IsExposed =>
@@ -136,6 +145,12 @@ namespace DarkFantasyGD.Player
 
         /// <summary>Se dispara al rematar o perdonar, con el delta de moral aplicado (0 si no hay moralidad).</summary>
         public event Action<MercyDecision, EnemyWeight, int> MercyDecisionMade;
+
+        /// <summary>Se dispara al abrirse el Veredicto sobre un enemigo consciente.</summary>
+        public event Action<TrainingAttacker> VerdictStarted;
+
+        /// <summary>Se dispara al cerrarse el Veredicto, con cómo terminó (decisión, agotado o interrumpido).</summary>
+        public event Action<TrainingAttacker, VerdictOutcome> VerdictEnded;
 
         /// <summary>Se dispara al embestir con el dash (golpes conectados).</summary>
         public event Action<int> DashRamHit;
@@ -176,8 +191,8 @@ namespace DarkFantasyGD.Player
             HurtState = new PlayerHurtState(this);
             DeadState = new PlayerDeadState(this);
             DownedState = new PlayerDownedState(this);
-            ExecuteState = new PlayerExecuteState(this);
             SpareState = new PlayerSpareState(this);
+            VerdictState = new PlayerVerdictState(this);
 
             if (attackData != null)
             {
@@ -215,10 +230,11 @@ namespace DarkFantasyGD.Player
             {
                 inputReader.OnDashPressed += HandleDashPressed;
                 inputReader.OnAttackPressed += HandleAttackPressed;
-                inputReader.OnAttackReleased += HandleAttackReleased;
                 inputReader.OnRadiancePressed += HandleRadiancePressed;
                 inputReader.OnRadianceReleased += HandleRadianceReleased;
                 inputReader.OnParryPressed += HandleParryPressed;
+                inputReader.OnVerdictExecutePressed += HandleVerdictExecutePressed;
+                inputReader.OnVerdictSparePressed += HandleVerdictSparePressed;
             }
         }
 
@@ -233,14 +249,22 @@ namespace DarkFantasyGD.Player
             {
                 inputReader.OnDashPressed -= HandleDashPressed;
                 inputReader.OnAttackPressed -= HandleAttackPressed;
-                inputReader.OnAttackReleased -= HandleAttackReleased;
                 inputReader.OnRadiancePressed -= HandleRadiancePressed;
                 inputReader.OnRadianceReleased -= HandleRadianceReleased;
                 inputReader.OnParryPressed -= HandleParryPressed;
+                inputReader.OnVerdictExecutePressed -= HandleVerdictExecutePressed;
+                inputReader.OnVerdictSparePressed -= HandleVerdictSparePressed;
             }
 
-            _executeHoldArmed = false;
+            // La cámara lenta nunca debe quedarse aplicada si March se desactiva o se destruye.
+            EndVerdict(VerdictOutcome.Interrupted, false);
             _radianceCharging = false;
+        }
+
+        private void OnDestroy()
+        {
+            // Sin avisar: en la destrucción los suscriptores pueden haberse destruido ya.
+            EndVerdict(VerdictOutcome.Interrupted, false, false);
         }
 
         private void Update()
@@ -251,29 +275,7 @@ namespace DarkFantasyGD.Player
             }
 
             _stateMachine.HandleUpdate();
-            UpdateExecuteHold();
-        }
-
-        /// <summary>Si se mantiene ATAQUE el tiempo necesario (no escalado), intenta rematar una sola vez.</summary>
-        private void UpdateExecuteHold()
-        {
-            if (!_executeHoldArmed)
-            {
-                return;
-            }
-
-            if (mercyData == null || inputReader == null || !inputReader.IsAttackHeld)
-            {
-                _executeHoldArmed = false;
-                return;
-            }
-
-            if (Time.unscaledTime - _executeHoldStart >= mercyData.ExecuteHoldTime)
-            {
-                // Se desarma siempre: si el remate falla no se reintenta hasta la siguiente pulsación.
-                _executeHoldArmed = false;
-                TryExecute();
-            }
+            UpdateVerdict();
         }
 
         private void FixedUpdate()
@@ -359,8 +361,7 @@ namespace DarkFantasyGD.Player
 
                 if (outcome == ParryOutcome.Deflected)
                 {
-                    _counterWindowEnd = Time.time + parryData.CounterWindowDuration;
-                    // El éxito no consume el cooldown del parry.
+                    // El éxito no consume el cooldown del parry. El Veredicto lo abre después el enemigo (IVerdictHost).
                     _lastParryTime = float.NegativeInfinity;
                     ReturnToLocomotion();
                     ParryResolved?.Invoke(outcome);
@@ -376,6 +377,9 @@ namespace DarkFantasyGD.Player
                 HitReceived?.Invoke(hit, HitResult.Hit);
                 return HitResult.Hit;
             }
+
+            // Un golpe de otro enemigo durante el Veredicto lo interrumpe sin decisión.
+            EndVerdict(VerdictOutcome.Interrupted, false);
 
             StartKnockback(hit.Direction);
             ChangeState(HurtState);
@@ -434,7 +438,7 @@ namespace DarkFantasyGD.Player
                 return;
             }
 
-            _executeHoldArmed = false;
+            EndVerdict(VerdictOutcome.Interrupted, false);
             _radianceCharging = false;
             DownedState.Configure(duration, minBeforeInput);
             _stateMachine.ChangeState(DownedState);
@@ -452,12 +456,101 @@ namespace DarkFantasyGD.Player
             RecoveredFromDowned?.Invoke();
         }
 
+        /// <summary>
+        /// Como <see cref="EnterDowned"/>, pero March despierta asustado de una pesadilla (tras el rescate de Kip):
+        /// sobresalto, respiración agitada y pausa. El movimiento no lo levanta hasta que acaba la secuencia
+        /// (<see cref="NightmareWakeSettings.TotalDuration"/>); la duración total nunca baja de esa secuencia.
+        /// </summary>
+        public void EnterNightmareWake(float duration, NightmareWakeSettings settings)
+        {
+            if (_stateMachine == null || IsDead)
+            {
+                return;
+            }
+
+            EndVerdict(VerdictOutcome.Interrupted, false);
+            _radianceCharging = false;
+            float total = settings.TotalDuration;
+            DownedState.Configure(Mathf.Max(duration, total), total);
+            DownedState.ConfigureNightmare(settings);
+            _stateMachine.ChangeState(DownedState);
+        }
+
+        /// <summary>Expresión actual de March (Neutral salvo durante el despertar asustado).</summary>
+        public MarchExpression CurrentExpression { get; private set; }
+
+        /// <summary>
+        /// PUNTO DE ENGANCHE de la expresión de March: se emite al cambiar (Frightened al despertar de la pesadilla,
+        /// Worried al levantarse, Neutral al recuperar el control). Cuando exista el arte, el sprite de cada
+        /// expresión se conecta aquí; mientras tanto no hay efecto visual.
+        /// </summary>
+        public event Action<MarchExpression> ExpressionRequested;
+
+        internal void RequestExpression(MarchExpression expression)
+        {
+            if (_neutralRoutine != null)
+            {
+                StopCoroutine(_neutralRoutine);
+                _neutralRoutine = null;
+            }
+
+            CurrentExpression = expression;
+            ExpressionRequested?.Invoke(expression);
+        }
+
+        /// <summary>Vuelve a Neutral tras <paramref name="delay"/> segundos si nadie pidió otra expresión antes.</summary>
+        internal void RequestNeutralAfter(float delay)
+        {
+            if (_neutralRoutine != null)
+            {
+                StopCoroutine(_neutralRoutine);
+                _neutralRoutine = null;
+            }
+
+            if (delay <= 0f || !isActiveAndEnabled)
+            {
+                RequestExpression(MarchExpression.Neutral);
+                return;
+            }
+
+            _neutralRoutine = StartCoroutine(NeutralAfterRoutine(delay));
+        }
+
+        private System.Collections.IEnumerator NeutralAfterRoutine(float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            _neutralRoutine = null;
+            RequestExpression(MarchExpression.Neutral);
+        }
+
+        private Coroutine _neutralRoutine;
+        private Vector3 _downedBaseScale = Vector3.one;
+
         internal void SetDownedVisual(bool downed)
         {
             if (spriteRenderer != null)
             {
                 // Solo gira el visual: el Rigidbody2D mantiene FreezeRotation.
+                if (downed)
+                {
+                    _downedBaseScale = spriteRenderer.transform.localScale;
+                }
+                else
+                {
+                    spriteRenderer.transform.localScale = _downedBaseScale;
+                }
+
                 spriteRenderer.transform.localRotation = downed ? Quaternion.Euler(0f, 0f, 90f) : Quaternion.identity;
+            }
+        }
+
+        /// <summary>Pose del visual tendido durante el despertar asustado: giro en Z y escala relativa a la base.</summary>
+        internal void SetDownedPose(float angleZ, float scaleMultiplier)
+        {
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.transform.localRotation = Quaternion.Euler(0f, 0f, angleZ);
+                spriteRenderer.transform.localScale = _downedBaseScale * scaleMultiplier;
             }
         }
 
@@ -490,10 +583,14 @@ namespace DarkFantasyGD.Player
         private void HandleDied()
         {
             _knockbackEndTime = float.NegativeInfinity;
+            EndVerdict(VerdictOutcome.Interrupted, false);
             ChangeState(DeadState);
         }
 
-        /// <summary>Intenta iniciar un parry. Solo desde Idle/Move y respetando el cooldown.</summary>
+        /// <summary>
+        /// Intenta iniciar un parry. Solo desde Idle/Move, respetando el cooldown y la guardia baja
+        /// que deja perdonar a un enemigo (spareGuardDelay).
+        /// </summary>
         public bool TryStartParry()
         {
             if (_stateMachine == null || ParryState == null || !IsLocomotionState(_stateMachine.CurrentState))
@@ -501,7 +598,7 @@ namespace DarkFantasyGD.Player
                 return false;
             }
 
-            if (Time.time - _lastParryTime < parryData.ParryCooldown)
+            if (Time.time < _parryBlockedUntil || Time.time - _lastParryTime < parryData.ParryCooldown)
             {
                 return false;
             }
@@ -512,8 +609,7 @@ namespace DarkFantasyGD.Player
         }
 
         /// <summary>
-        /// Intenta iniciar un ataque. Con la ventana de contraataque abierta ignora el cooldown,
-        /// consume la ventana y multiplica el daño.
+        /// Intenta iniciar un ataque. Solo desde Idle/Move y respetando siempre el cooldown (no hay contraataque).
         /// </summary>
         public bool TryStartAttack()
         {
@@ -522,25 +618,13 @@ namespace DarkFantasyGD.Player
                 return false;
             }
 
-            bool counter = ParryState != null && IsCounterWindowOpen;
-
-            if (!counter && Time.time - _lastAttackTime < attackData.AttackCooldown)
+            if (Time.time - _lastAttackTime < attackData.AttackCooldown)
             {
                 return false;
             }
 
             _lastAttackTime = Time.time;
-
-            if (counter)
-            {
-                _counterWindowEnd = float.NegativeInfinity;
-                CurrentAttackDamageMultiplier = parryData.CounterDamageMultiplier * Style.DamageMultiplier;
-            }
-            else
-            {
-                CurrentAttackDamageMultiplier = Style.DamageMultiplier;
-            }
-
+            CurrentAttackDamageMultiplier = Style.DamageMultiplier;
             _stateMachine.ChangeState(AttackState);
             return true;
         }
@@ -572,8 +656,9 @@ namespace DarkFantasyGD.Player
                 return;
             }
 
-            // No se puede hacer dash mientras se parría o se está expuesto.
-            if (_stateMachine.CurrentState == ParryState || _stateMachine.CurrentState == ExposedState)
+            // No se puede hacer dash mientras se parría, se está expuesto o se decide el Veredicto.
+            if (_stateMachine.CurrentState == ParryState || _stateMachine.CurrentState == ExposedState
+                || _stateMachine.CurrentState == VerdictState)
             {
                 return;
             }
@@ -592,12 +677,6 @@ namespace DarkFantasyGD.Player
             if (IsDowned)
             {
                 return;
-            }
-
-            if (mercyData != null)
-            {
-                _executeHoldArmed = true;
-                _executeHoldStart = Time.unscaledTime;
             }
 
             TryStartAttack();
@@ -760,120 +839,196 @@ namespace DarkFantasyGD.Player
             }
         }
 
-        private void HandleAttackReleased()
-        {
-            _executeHoldArmed = false;
-        }
-
         private void HandleParryPressed()
         {
-            // Con un objetivo vulnerable a alcance, el botón perdona en vez de parar el golpe.
-            if (mercyData != null && FindVulnerableTarget() != null && TrySpare())
+            TryStartParry();
+        }
+
+        private void HandleVerdictExecutePressed()
+        {
+            TryExecute();
+        }
+
+        private void HandleVerdictSparePressed()
+        {
+            TrySpare();
+        }
+
+        // ---- Veredicto ----
+
+        /// <summary>
+        /// Abre el Veredicto sobre un enemigo consciente que acaba de quedar vulnerable tras un parry perfecto:
+        /// cámara lenta, March quieto y la decisión (Q rematar, R perdonar) abierta durante verdictDuration segundos
+        /// de tiempo sin escalar. Mientras dura, el aturdimiento del enemigo no expira. Devuelve false si no se pudo abrir.
+        /// </summary>
+        public bool BeginVerdict(TrainingAttacker attacker)
+        {
+            if (mercyData == null || _stateMachine == null || attacker == null || _verdictActive
+                || IsDead || IsDowned || !attacker.IsVulnerable)
+            {
+                return false;
+            }
+
+            _verdictActive = true;
+            _verdictTarget = attacker;
+            _verdictStart = Time.unscaledTime;
+            _radianceCharging = false;
+
+            // Los valores originales se guardan una sola vez y se restauran al cerrar.
+            _originalTimeScale = Time.timeScale;
+            _originalFixedDeltaTime = Time.fixedDeltaTime;
+            Time.timeScale = mercyData.VerdictTimeScale;
+            Time.fixedDeltaTime = _originalFixedDeltaTime * mercyData.VerdictTimeScale;
+
+            attacker.StunHeld = true;
+            SetFacingDirection((Vector2)attacker.transform.position - (Vector2)transform.position);
+            ChangeState(VerdictState);
+            VerdictStarted?.Invoke(attacker);
+            return true;
+        }
+
+        /// <summary>Cierra el Veredicto por tiempo o por interrupción. La duración se mide con tiempo sin escalar.</summary>
+        private void UpdateVerdict()
+        {
+            if (!_verdictActive)
             {
                 return;
             }
 
-            TryStartParry();
+            // Cualquier cambio de estado ajeno (caer, quedar tendido, ser golpeado) corta la decisión.
+            if (_stateMachine.CurrentState != VerdictState)
+            {
+                EndVerdict(VerdictOutcome.Interrupted, false);
+                return;
+            }
+
+            // Objetivo muerto, desaparecido o que ya no es vulnerable.
+            if (_verdictTarget == null || !_verdictTarget.isActiveAndEnabled || !_verdictTarget.IsVulnerable)
+            {
+                EndVerdict(VerdictOutcome.Interrupted, true);
+                return;
+            }
+
+            if (mercyData == null || Time.unscaledTime - _verdictStart >= mercyData.VerdictDuration)
+            {
+                EndVerdict(VerdictOutcome.Lapsed, true);
+            }
         }
 
-        /// <summary>Devuelve el objetivo vulnerable más cercano dentro de mercyReach, o null.</summary>
-        public IMercyTarget FindVulnerableTarget()
+        /// <summary>
+        /// Cierra el Veredicto: restaura la escala de tiempo, suelta el aturdimiento del enemigo (si no hubo decisión
+        /// se recupera) y avisa. No hace nada si no hay Veredicto abierto.
+        /// </summary>
+        private void EndVerdict(VerdictOutcome outcome, bool returnToLocomotion, bool notify = true)
         {
-            if (mercyData == null || attackData == null)
+            if (!_verdictActive)
             {
-                return null;
+                return;
             }
 
-            int count = Physics2D.OverlapCircle(transform.position, mercyData.MercyReach, _mercyFilter, _mercyBuffer);
-            IMercyTarget best = null;
-            float bestSqr = float.PositiveInfinity;
+            TrainingAttacker target = _verdictTarget;
+            _verdictActive = false;
+            _verdictTarget = null;
 
-            for (int i = 0; i < count; i++)
+            Time.timeScale = _originalTimeScale;
+            Time.fixedDeltaTime = _originalFixedDeltaTime;
+
+            if (target != null)
             {
-                Collider2D other = _mercyBuffer[i];
-                _mercyBuffer[i] = null;
-
-                if (other == null || other.transform.IsChildOf(transform))
+                target.StunHeld = false;
+                if (outcome == VerdictOutcome.Lapsed || outcome == VerdictOutcome.Interrupted)
                 {
-                    continue;
-                }
-
-                if (!other.TryGetComponent(out IMercyTarget candidate))
-                {
-                    candidate = other.GetComponentInParent<IMercyTarget>();
-                }
-
-                if (candidate == null || !candidate.IsVulnerable)
-                {
-                    continue;
-                }
-
-                float sqr = ((Vector2)candidate.Transform.position - (Vector2)transform.position).sqrMagnitude;
-                if (sqr < bestSqr)
-                {
-                    bestSqr = sqr;
-                    best = candidate;
+                    target.RecoverFromStun();
                 }
             }
 
-            return best;
+            if (returnToLocomotion && _stateMachine != null && _stateMachine.CurrentState == VerdictState && !IsDead)
+            {
+                ReturnToLocomotion();
+            }
+
+            if (notify)
+            {
+                VerdictEnded?.Invoke(target, outcome);
+            }
         }
 
-        /// <summary>Remata al objetivo vulnerable más cercano. Desde Idle, Move o Attack.</summary>
+        /// <summary>True si hay un Veredicto abierto, ya pasó el bloqueo inicial de entrada y el objetivo sigue vulnerable.</summary>
+        private bool CanDecideVerdict()
+        {
+            return _verdictActive
+                && mercyData != null
+                && _stateMachine != null
+                && _stateMachine.CurrentState == VerdictState
+                && !IsVerdictInputLocked
+                && _verdictTarget != null
+                && _verdictTarget.IsVulnerable;
+        }
+
+        /// <summary>
+        /// Remata al enemigo del Veredicto. Solo funciona dentro de la ventana y pasado el bloqueo de entrada.
+        /// Da ventaja inmediata (control sin retardo), chatarra y vida.
+        /// </summary>
         public bool TryExecute()
         {
-            if (!CanResolveMercy())
+            if (!CanDecideVerdict())
             {
                 return false;
             }
 
-            IMercyTarget target = FindVulnerableTarget();
-            if (target == null || !target.TryExecute(transform))
+            TrainingAttacker target = _verdictTarget;
+            if (!target.TryExecute(transform))
             {
                 return false;
             }
 
-            SetFacingDirection((Vector2)target.Transform.position - (Vector2)transform.position);
-            ChangeState(ExecuteState);
+            SetFacingDirection((Vector2)target.transform.position - (Vector2)transform.position);
+            EndVerdict(VerdictOutcome.Executed, false);
+            ReturnToLocomotion();
             ReportMercy(MercyDecision.Execute, target.Weight);
+            GrantExecuteRewards();
             return true;
         }
 
-        /// <summary>Perdona al objetivo vulnerable más cercano, empujándolo. Desde Idle, Move o Attack.</summary>
+        /// <summary>
+        /// Perdona al enemigo del Veredicto, empujándolo. Solo funciona dentro de la ventana y pasado el bloqueo de
+        /// entrada. No da botín ni vida y deja la guardia baja: no hay parry hasta pasado spareGuardDelay.
+        /// </summary>
         public bool TrySpare()
         {
-            if (!CanResolveMercy())
+            if (!CanDecideVerdict())
             {
                 return false;
             }
 
-            IMercyTarget target = FindVulnerableTarget();
-            if (target == null)
-            {
-                return false;
-            }
-
-            Vector2 direction = (Vector2)target.Transform.position - (Vector2)transform.position;
+            TrainingAttacker target = _verdictTarget;
+            Vector2 direction = (Vector2)target.transform.position - (Vector2)transform.position;
             if (!target.TrySpare(direction))
             {
                 return false;
             }
 
             SetFacingDirection(direction);
+            EndVerdict(VerdictOutcome.Spared, false);
+            _parryBlockedUntil = Time.time + mercyData.SpareGuardDelay;
             ChangeState(SpareState);
             ReportMercy(MercyDecision.Spare, target.Weight);
             return true;
         }
 
-        private bool CanResolveMercy()
+        /// <summary>Recompensa del remate: vida (con tope) y chatarra a la bolsa de la incursión si hay sesión.</summary>
+        private void GrantExecuteRewards()
         {
-            if (mercyData == null || _stateMachine == null)
+            if (health != null && mercyData.ExecuteHealAmount > 0f)
             {
-                return false;
+                health.Heal(mercyData.ExecuteHealAmount);
             }
 
-            PlayerState state = _stateMachine.CurrentState;
-            return state == IdleState || state == MoveState || (AttackState != null && state == AttackState);
+            DarkFantasyGD.Core.RunSession session = morality != null ? morality.Session : null;
+            if (session != null && mercyData.ExecuteScrapAmount > 0)
+            {
+                session.AddRaidScrap(mercyData.ExecuteScrapTypeId, mercyData.ExecuteScrapAmount);
+            }
         }
 
         private void ReportMercy(MercyDecision decision, EnemyWeight weight)

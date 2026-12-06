@@ -85,6 +85,38 @@ namespace DarkFantasyGD.UI
         [SerializeField, Range(0f, 1f)] private float mercyScreenY = 0.9f;
         [SerializeField] private Vector2 mercyAreaSize = new Vector2(1200f, 60f);
 
+        [Header("Viñeta del Veredicto (azul medianoche con foco lunar)")]
+        [SerializeField] private bool showVerdictVignette = true;
+        [Tooltip("Color de los bordes de la viñeta (azul medianoche). Su alfa se ignora: lo marca verdictMaxAlpha.")]
+        [SerializeField] private Color verdictEdgeColor = new Color(0.05f, 0.07f, 0.18f, 1f);
+        [Tooltip("Opacidad de los bordes con la viñeta completamente visible.")]
+        [SerializeField, Range(0f, 1f)] private float verdictMaxAlpha = 0.85f;
+        [Tooltip("Radio del foco lunar transparente del centro (0 a 1; 1 = hasta la esquina). Se aplica al generar la textura.")]
+        [SerializeField, Range(0f, 0.95f)] private float verdictMoonInnerRadius = 0.35f;
+        [Tooltip("Exponente de la caída desde el foco hasta el borde (mayor = transición más brusca). Se aplica al generar la textura.")]
+        [SerializeField, Range(0.5f, 6f)] private float verdictMoonFalloff = 1.8f;
+        [Tooltip("Segundos (sin escalar) que tarda en aparecer al abrirse el Veredicto.")]
+        [SerializeField, Min(0.01f)] private float verdictFadeInDuration = 0.25f;
+        [Tooltip("Segundos (sin escalar) que tarda en desaparecer al cerrarse.")]
+        [SerializeField, Min(0.01f)] private float verdictFadeOutDuration = 0.4f;
+        [Tooltip("Color del destello al rematar (carmesí). Solo se usa con Executed.")]
+        [SerializeField] private Color verdictFlashColor = new Color(0.86f, 0.08f, 0.24f, 1f);
+        [Tooltip("Opacidad máxima del destello carmesí.")]
+        [SerializeField, Range(0f, 1f)] private float verdictFlashAlpha = 0.6f;
+        [Tooltip("Segundos (sin escalar) que tarda el destello en desvanecerse.")]
+        [SerializeField, Min(0.01f)] private float verdictFlashDuration = 0.5f;
+
+        public bool ShowVerdictVignette => showVerdictVignette;
+        public Color VerdictEdgeColor => verdictEdgeColor;
+        public float VerdictMaxAlpha => verdictMaxAlpha;
+        public float VerdictMoonInnerRadius => verdictMoonInnerRadius;
+        public float VerdictMoonFalloff => verdictMoonFalloff;
+        public float VerdictFadeInDuration => verdictFadeInDuration;
+        public float VerdictFadeOutDuration => verdictFadeOutDuration;
+        public Color VerdictFlashColor => verdictFlashColor;
+        public float VerdictFlashAlpha => verdictFlashAlpha;
+        public float VerdictFlashDuration => verdictFlashDuration;
+
         public Vector2 ReferenceResolution => referenceResolution;
         public float MatchWidthOrHeight => matchWidthOrHeight;
         public int SortingOrder => sortingOrder;
@@ -148,6 +180,8 @@ namespace DarkFantasyGD.UI
         {
             if (referenceResolution.x <= 0f || referenceResolution.y <= 0f) return false;
             if (healthBarSize.x <= 0f || healthBarSize.y <= 0f) return false;
+            if (verdictFadeInDuration <= 0f || verdictFadeOutDuration <= 0f || verdictFlashDuration <= 0f) return false;
+            if (verdictMaxAlpha <= 0f || verdictFlashAlpha <= 0f || verdictMoonInnerRadius >= 1f || verdictMoonFalloff <= 0f) return false;
             if (moralityLevelNames == null || moralityLevelNames.Length != MoralLevelCount) return false;
             if (moralityLevelColors == null || moralityLevelColors.Length != MoralLevelCount) return false;
             for (int i = 0; i < MoralLevelCount; i++)

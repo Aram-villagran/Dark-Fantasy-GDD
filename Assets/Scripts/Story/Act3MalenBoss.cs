@@ -8,7 +8,7 @@ namespace DarkFantasyGD.Story
     /// Jefe del Acto III: Malen pelea con el mismo estilo que March en el flashback del Acto I (combos, dash, bloqueos).
     /// Se coloca junto al TrainingAttacker de Malen (datos Weighty) y lo controla solo con los hooks aditivos del atacante.
     /// En la fase final (vida bajo una fracción) su ataque es lento y, si March lo desvía con un parry, queda aturdido y
-    /// vulnerable: WeightyMercySlowMotion abre la cámara lenta y March decide. La vida nunca llega a 0 por daño.
+    /// vulnerable: se abre el Veredicto (cámara lenta del jugador) y March decide. La vida nunca llega a 0 por daño.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class Act3MalenBoss : MonoBehaviour

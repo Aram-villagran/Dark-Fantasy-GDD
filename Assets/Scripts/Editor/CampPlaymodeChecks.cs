@@ -210,6 +210,16 @@ namespace DarkFantasyGD.EditorTools
             }
         }
 
+        /// <summary>Espera en tiempo sin escalar (el Veredicto ralentiza Time.time).</summary>
+        private static IEnumerator WaitUnscaled(float seconds)
+        {
+            float end = Time.unscaledTime + seconds;
+            while (Time.unscaledTime < end)
+            {
+                yield return null;
+            }
+        }
+
         /// <summary>Espera hasta que se cumpla la condición o venza el tiempo; deja el resultado en _ok.</summary>
         private static IEnumerator WaitFor(Func<bool> condition, float timeout)
         {
@@ -389,6 +399,8 @@ namespace DarkFantasyGD.EditorTools
 
             Check("sesión nueva: se muestra la imagen de apertura", _arrival.LastArrivalWasOpening && !_arrival.ArrivedByRescue);
             Check("apertura: March tendido", _march.IsDowned);
+            Check("apertura: no se reproduce la pesadilla (expresión Neutral, sin secuencia)",
+                _march.CurrentExpression == MarchExpression.Neutral && !_march.DownedState.NightmareSequenceActive);
             Check("apertura: March en el restPoint",
                 Vector2.Distance(_march.transform.position, rest.position) < 0.2f);
             Check("apertura: Kip en el kipRestPoint",
@@ -550,8 +562,13 @@ namespace DarkFantasyGD.EditorTools
 
             bool executed = _march.TryExecute();
             Check("TryExecute", executed);
-            Check("Kip reacciona al remate (React y evento)",
-                _kip.State == KipState.React && Reactions.Count == 1 && Reactions[0] == MercyDecision.Execute);
+            Check("Kip presencia el remate (evento) y agacha la cabeza",
+                Reactions.Count == 1 && Reactions[0] == MercyDecision.Execute && _kip.IsHeadBowed && !_kip.IsStoneRaised);
+            yield return WaitUnscaled(0.8f);
+            Check("tras el remate la piedra baja y la cabeza sigue gacha",
+                _kip.StoneProgress < 0.01f && _kip.IsHeadBowed && _kip.BowAmount > 0.5f);
+            yield return WaitFor(() => !_kip.IsHeadBowed && _kip.BowAmount <= 0.01f, 8f);
+            Check("pasados unos segundos Kip vuelve a erguirse", _ok);
             yield return WaitFor(() => _kip.State == KipState.Follow, 8f);
             Check("terminado el combate, Kip vuelve a Follow", _ok);
 
@@ -563,8 +580,10 @@ namespace DarkFantasyGD.EditorTools
             Check("segundo combate: Kip se esconde de nuevo", _ok);
             bool spared = _march.TrySpare();
             Check("TrySpare", spared);
-            Check("Kip reacciona al perdón (React y evento)",
-                _kip.State == KipState.React && Reactions.Count == 2 && Reactions[1] == MercyDecision.Spare);
+            Check("Kip presencia el perdón (evento), baja la piedra y no agacha la cabeza",
+                Reactions.Count == 2 && Reactions[1] == MercyDecision.Spare && !_kip.IsStoneRaised && !_kip.IsHeadBowed);
+            yield return WaitUnscaled(0.8f);
+            Check("tras perdonar la piedra vuelve a reposo", _kip.StoneProgress < 0.01f && _kip.BowAmount <= 0.01f);
             yield return WaitFor(() => _kip.State == KipState.Follow, 8f);
             Check("tras perdonar, Kip vuelve a Follow", _ok);
 
@@ -605,6 +624,11 @@ namespace DarkFantasyGD.EditorTools
 
             _attacker.StrikeNow();
             Check("parry perfecto aturde al enemigo", parry && _attacker.IsVulnerable && _attacker.IsEngaged);
+
+            // Abre el Veredicto: se espera su bloqueo de entrada (tiempo sin escalar) para poder decidir.
+            Check("el parry perfecto abre el Veredicto", _march.IsInVerdict);
+            yield return WaitUnscaled(_march.MercyData.VerdictInputLock + 0.05f);
+            Check("Kip alza la piedra durante el Veredicto", _kip.IsStoneRaised && _kip.StoneProgress > 0f && !_kip.IsHeadBowed);
         }
 
         // f) Muerte: Kip arrastra, fundido, vuelta al campamento con pérdida de chatarra.
@@ -652,6 +676,53 @@ namespace DarkFantasyGD.EditorTools
                 !_session.PendingRescue && !_session.RaidActive && _session.RaidScrap == 0);
             Check("la pérdida por defecto es 4 de 7 (fracción 0.5)",
                 !Mathf.Approximately(_loopData.DeathLossFraction, 0.5f) || expectedLoss == 4);
+
+            yield return CaseNightmareWake();
+        }
+
+        // f2) Despertar asustado tras el rescate: sobresalto, respiración, entrada bloqueada y expresiones.
+        private static IEnumerator CaseNightmareWake()
+        {
+            PlayerDownedState downed = _march.DownedState;
+            float total = _loopData.NightmareSequenceDuration;
+            Check("rescate: despierta asustado (tendido, expresión Frightened, secuencia activa)",
+                _march.IsDowned && _march.CurrentExpression == MarchExpression.Frightened && downed.NightmareSequenceActive);
+            Check("rescate: la entrada sigue bloqueada durante la secuencia", !downed.InputWakeEnabled);
+
+            List<MarchExpression> expressions = new List<MarchExpression>();
+            _march.ExpressionRequested += expressions.Add;
+
+            // Respiración agitada: la escala del visual oscila durante la secuencia.
+            Transform visual = _march.GetComponent<SpriteRenderer>().transform;
+            float minScale = visual.localScale.x;
+            float maxScale = minScale;
+            while (downed.NightmareSequenceActive && _march.IsDowned)
+            {
+                minScale = Mathf.Min(minScale, visual.localScale.x);
+                maxScale = Mathf.Max(maxScale, visual.localScale.x);
+                yield return null;
+            }
+
+            Check($"rescate: pulsos de escala visibles ({minScale:F3}..{maxScale:F3})",
+                maxScale / Mathf.Max(0.0001f, minScale) > 1f + _loopData.NightmareBreathScale * 0.5f);
+
+            yield return WaitFor(() => downed.InputWakeEnabled || !_march.IsDowned, total + 1f);
+            yield return null;
+            Check("rescate: tras la secuencia se habilita la entrada y se emite Worried",
+                _ok && downed.InputWakeEnabled && expressions.Contains(MarchExpression.Worried));
+
+            yield return WaitFor(() => !_march.IsDowned, _loopData.WakeUpDuration + 3f);
+            Check("rescate: se levanta tras la secuencia", _ok);
+            yield return WaitFor(() => _march.CurrentExpression == MarchExpression.Neutral,
+                _loopData.NightmareWorriedLinger + 1f);
+            Check("rescate: la expresión vuelve a Neutral al recuperar el control", _ok);
+            Check("rescate: orden de expresiones Worried -> Neutral",
+                expressions.Count >= 2 && expressions[0] == MarchExpression.Worried
+                && expressions[expressions.Count - 1] == MarchExpression.Neutral);
+            // minScale es la escala base: se muestrea también la pausa final, donde no hay pulso.
+            Check("rescate: el visual se restaura (giro y escala base)",
+                Mathf.Abs(Mathf.DeltaAngle(visual.localEulerAngles.z, 0f)) < 1f
+                && Mathf.Abs(visual.localScale.x - minScale) < 0.001f);
         }
 
         // g) Salida viva: Raid_CampReturn guarda todo y no deja a March tendido; Camp_RaidExit reinicia el botín.

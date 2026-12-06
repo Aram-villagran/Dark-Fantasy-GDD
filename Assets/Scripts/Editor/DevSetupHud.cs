@@ -185,6 +185,24 @@ namespace DarkFantasyGD.EditorTools
             Text mercyLabel = EnsureText(EnsureUiChild(mercyGo.transform, "Label", ref changes), font, ref changes);
             AssignReference(mercyView, "label", mercyLabel, ref changes);
 
+            // Viñeta del Veredicto: a pantalla completa y detrás del resto del HUD (primer hijo).
+            GameObject verdictGo = EnsureUiChild(hud.transform, "VerdictVignette", ref changes);
+            VerdictVignetteView verdictView = EnsureComponent<VerdictVignetteView>(verdictGo, ref changes);
+            Image verdictImage = EnsureImage(verdictGo, ref changes);
+            AssignReference(verdictView, "image", verdictImage, ref changes);
+            // Invisible en el editor: la textura y el alfa los pone la vista en runtime.
+            if (verdictImage.color != Color.clear || verdictImage.enabled)
+            {
+                verdictImage.color = Color.clear;
+                verdictImage.enabled = false;
+                changes++;
+            }
+            if (verdictGo.transform.GetSiblingIndex() != 0)
+            {
+                verdictGo.transform.SetAsFirstSibling();
+                changes++;
+            }
+
             // HUD raíz.
             AssignReference(gameHud, "config", config, ref changes);
             AssignReference(gameHud, "marchHealth", health, ref changes);
@@ -195,6 +213,8 @@ namespace DarkFantasyGD.EditorTools
             AssignReference(gameHud, "moralityView", moralityView, ref changes);
             AssignReference(gameHud, "scrapView", scrapView, ref changes);
             AssignReference(gameHud, "mercyView", mercyView, ref changes);
+            AssignReference(gameHud, "verdictView", verdictView, ref changes);
+            AssignReference(gameHud, "march", march, ref changes);
 
             if (changes > 0)
             {

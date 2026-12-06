@@ -14,6 +14,8 @@ namespace DarkFantasyGD.Player
         private InputAction _parryAction;
         private InputAction _radianceAction;
         private InputAction _interactAction;
+        private InputAction _verdictExecuteAction;
+        private InputAction _verdictSpareAction;
 
         public Vector2 MoveInput { get; private set; }
 
@@ -29,6 +31,12 @@ namespace DarkFantasyGD.Player
         public event Action OnParryPressed;
         public event Action OnRadiancePressed;
         public event Action OnRadianceReleased;
+
+        /// <summary>Q: rematar. Solo tiene efecto durante el Veredicto (lo decide PlayerController).</summary>
+        public event Action OnVerdictExecutePressed;
+
+        /// <summary>R: perdonar. Solo tiene efecto durante el Veredicto (lo decide PlayerController).</summary>
+        public event Action OnVerdictSparePressed;
 
         private void Awake()
         {
@@ -48,6 +56,8 @@ namespace DarkFantasyGD.Player
             _parryAction.Enable();
             _radianceAction.Enable();
             _interactAction.Enable();
+            _verdictExecuteAction.Enable();
+            _verdictSpareAction.Enable();
         }
 
         private void OnDisable()
@@ -82,12 +92,27 @@ namespace DarkFantasyGD.Player
                 _interactAction.Disable();
             }
 
+            _verdictExecuteAction?.Disable();
+            _verdictSpareAction?.Disable();
+
             MoveInput = Vector2.zero;
         }
 
         private void OnDestroy()
         {
             _interactAction?.Dispose();
+
+            if (_verdictExecuteAction != null)
+            {
+                _verdictExecuteAction.performed -= HandleVerdictExecutePerformed;
+                _verdictExecuteAction.Dispose();
+            }
+
+            if (_verdictSpareAction != null)
+            {
+                _verdictSpareAction.performed -= HandleVerdictSparePerformed;
+                _verdictSpareAction.Dispose();
+            }
 
             if (_dashAction != null)
             {
@@ -157,24 +182,47 @@ namespace DarkFantasyGD.Player
 
             _attackAction = new InputAction(name: "Attack", type: InputActionType.Button);
             _attackAction.AddBinding("<Mouse>/leftButton");
-            _attackAction.AddBinding("<Keyboard>/j");
             _attackAction.performed += HandleAttackPerformed;
             _attackAction.canceled += HandleAttackCanceled;
 
             _parryAction = new InputAction(name: "Parry", type: InputActionType.Button);
             _parryAction.AddBinding("<Mouse>/rightButton");
-            _parryAction.AddBinding("<Keyboard>/k");
+            _parryAction.AddBinding("<Keyboard>/f");
             _parryAction.performed += HandleParryPerformed;
 
             _radianceAction = new InputAction(name: "Radiance", type: InputActionType.Button);
-            _radianceAction.AddBinding("<Keyboard>/q");
-            _radianceAction.AddBinding("<Keyboard>/l");
+            _radianceAction.AddBinding("<Keyboard>/v");
             _radianceAction.AddBinding("<Mouse>/middleButton");
             _radianceAction.performed += HandleRadiancePerformed;
             _radianceAction.canceled += HandleRadianceCanceled;
 
             _interactAction = new InputAction(name: "Interact", type: InputActionType.Button);
             _interactAction.AddBinding("<Keyboard>/e");
+
+            // Q y R solo deciden durante el Veredicto; fuera de él PlayerController los ignora.
+            _verdictExecuteAction = new InputAction(name: "VerdictExecute", type: InputActionType.Button);
+            _verdictExecuteAction.AddBinding("<Keyboard>/q");
+            _verdictExecuteAction.performed += HandleVerdictExecutePerformed;
+
+            _verdictSpareAction = new InputAction(name: "VerdictSpare", type: InputActionType.Button);
+            _verdictSpareAction.AddBinding("<Keyboard>/r");
+            _verdictSpareAction.performed += HandleVerdictSparePerformed;
+        }
+
+        private void HandleVerdictExecutePerformed(InputAction.CallbackContext context)
+        {
+            if (context.performed)
+            {
+                OnVerdictExecutePressed?.Invoke();
+            }
+        }
+
+        private void HandleVerdictSparePerformed(InputAction.CallbackContext context)
+        {
+            if (context.performed)
+            {
+                OnVerdictSparePressed?.Invoke();
+            }
         }
 
         private void HandleRadiancePerformed(InputAction.CallbackContext context)

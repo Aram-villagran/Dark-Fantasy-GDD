@@ -38,7 +38,6 @@ namespace DarkFantasyGD.EditorTools
         public const string RaidCommonEnemyName = "Raid_CommonEnemy";
         public const string RaidWeightyEnemyName = "Raid_WeightyEnemy";
         public const string RaidFlashbackExitName = "Raid_FlashbackExit";
-        public const string RaidSlowMotionName = "Raid_SlowMotion";
         public const string RaidStoryDirectorName = "Raid_Act1Director";
         public const string Act1RaidScrapPrefix = "Raid_Act1Scrap_";
 
@@ -595,16 +594,8 @@ namespace DarkFantasyGD.EditorTools
             EnsureObjectArrayExact(kip, "threatSources", new UnityEngine.Object[] { common, weighty }, ref changes);
             EnsureObjectArrayExact(kip, "scavengeTargets", pickups.ToArray(), ref changes);
 
-            // Cámara lenta de 1 s del enemigo con peso (existente).
-            WeightyMercySlowMotion slowMotion = FindComponent<WeightyMercySlowMotion>(scene);
-            if (slowMotion == null)
-            {
-                slowMotion = new GameObject(RaidSlowMotionName).AddComponent<WeightyMercySlowMotion>();
-                changes++;
-            }
-
-            AssignReference(slowMotion, "data", moralityData, ref changes);
-            EnsureObjectArray(slowMotion, "targets", weighty, ref changes);
+            // La cámara lenta ya es del Veredicto del jugador: se retira el objeto de la antigua cámara lenta.
+            RemoveLegacySlowMotion(scene, ref changes);
 
             // Fundido, muerte (rescate a Camp) y salida neutra al flashback.
             ScreenFadePlaceholder fade = FindComponentByName<ScreenFadePlaceholder>(scene, RaidFadeName);

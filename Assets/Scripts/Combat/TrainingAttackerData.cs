@@ -34,6 +34,9 @@ namespace DarkFantasyGD.Combat
         [SerializeField, Min(0f)] private float stunOnParry = 1f;
 
         [Header("Piedad")]
+        [Tooltip("Consciente: tras un parry perfecto queda arrodillado y abre el Veredicto (rematar o perdonar). "
+                 + "Bestia (false): el parry solo lo aturda; sin vulnerabilidad ni decisión.")]
+        [SerializeField] private bool conscious = true;
         [Tooltip("Peso narrativo del enemigo: Common mueve poco la moral; Weighty es una decisión de historia.")]
         [SerializeField] private EnemyWeight weight = EnemyWeight.Common;
         [Tooltip("Velocidad del empujón al ser perdonado (unidades por segundo).")]
@@ -52,6 +55,7 @@ namespace DarkFantasyGD.Combat
         public float StunOnParry => stunOnParry;
 
         public EnemyWeight Weight => weight;
+        public bool Conscious => conscious;
         public float SpareKnockbackSpeed => spareKnockbackSpeed;
         public float SpareKnockbackDuration => spareKnockbackDuration;
 
@@ -68,6 +72,12 @@ namespace DarkFantasyGD.Combat
         public void SetWeight(EnemyWeight newWeight)
         {
             weight = newWeight;
+        }
+
+        /// <summary>Marca al enemigo como consciente o bestia (usado por las herramientas de editor).</summary>
+        public void SetConscious(bool value)
+        {
+            conscious = value;
         }
 
         /// <summary>Alcance real del cono en el instante del golpe.</summary>

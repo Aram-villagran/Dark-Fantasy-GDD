@@ -1,6 +1,7 @@
 using DarkFantasyGD.Combat;
 using DarkFantasyGD.Core;
 using DarkFantasyGD.Morality;
+using DarkFantasyGD.Player;
 using DarkFantasyGD.Story;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,6 +22,8 @@ namespace DarkFantasyGD.UI
         [SerializeField] private Health marchHealth;
         [Tooltip("Opcional: sin moral en la escena el indicador se oculta.")]
         [SerializeField] private PlayerMorality morality;
+        [Tooltip("Opcional: March, para la viñeta del Veredicto.")]
+        [SerializeField] private PlayerController march;
         [Tooltip("Opcional: avisos de rematar o perdonar de la escena.")]
         [SerializeField] private MercyHint[] mercyHints = new MercyHint[0];
         [Tooltip("Opcional: sin sesión la chatarra se oculta.")]
@@ -31,12 +34,15 @@ namespace DarkFantasyGD.UI
         [SerializeField] private MoralityView moralityView;
         [SerializeField] private ScrapView scrapView;
         [SerializeField] private MercyPromptView mercyView;
+        [Tooltip("Viñeta del Veredicto (se vincula a March; si falta, el Veredicto no la muestra).")]
+        [SerializeField] private VerdictVignetteView verdictView;
 
         public HudConfig Config => config;
         public HealthBarView HealthView => healthView;
         public MoralityView MoralityView => moralityView;
         public ScrapView ScrapView => scrapView;
         public MercyPromptView MercyView => mercyView;
+        public VerdictVignetteView VerdictView => verdictView;
 
         private void Awake()
         {
@@ -70,6 +76,11 @@ namespace DarkFantasyGD.UI
             moralityView.Bind(config, morality, moralityTop);
             scrapView.Bind(config, session);
             mercyView.Bind(config, mercyHints);
+
+            if (verdictView != null)
+            {
+                verdictView.Bind(config, march);
+            }
         }
 
         private void ApplyCanvas()

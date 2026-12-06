@@ -29,7 +29,37 @@ namespace DarkFantasyGD.Core
         [Tooltip("Al empezar una sesión nueva en el campamento se ve la imagen de apertura (March tendido en el refugio con Kip).")]
         [SerializeField] private bool wakeInRefugeOnNewSession = true;
 
+        [Header("Despertar asustado (solo tras el rescate de Kip)")]
+        [Tooltip("Sobresalto inicial: segundos que dura la incorporación brusca del cuerpo tendido.")]
+        [SerializeField, Range(0.05f, 1f)] private float nightmareStartleDuration = 0.25f;
+        [Tooltip("Cuánto se incorpora el cuerpo en el sobresalto, en grados desde tendido (90 sería de pie).")]
+        [SerializeField, Range(0f, 60f)] private float nightmareStartleAmount = 35f;
+        [Tooltip("Amplitud en grados de la sacudida durante el sobresalto.")]
+        [SerializeField, Range(0f, 15f)] private float nightmareStartleShake = 6f;
+        [Tooltip("Pulsos de respiración agitada, que se van calmando.")]
+        [SerializeField, Range(1, 6)] private int nightmareBreathCount = 3;
+        [Tooltip("Segundos de cada pulso de respiración.")]
+        [SerializeField, Range(0.2f, 1.5f)] private float nightmareBreathDuration = 0.5f;
+        [Tooltip("Aumento de escala del primer pulso (0.06 = +6%); los siguientes bajan.")]
+        [SerializeField, Range(0f, 0.2f)] private float nightmareBreathScale = 0.06f;
+        [Tooltip("Pausa quieta, ya incorporado, antes de poder levantarse.")]
+        [SerializeField, Range(0f, 2f)] private float nightmarePauseBeforeRise = 0.6f;
+        [Tooltip("Segundos que se mantiene la expresión de preocupación tras recuperar el control, antes de volver a Neutral.")]
+        [SerializeField, Range(0f, 3f)] private float nightmareWorriedLinger = 1f;
+
         public string CampSceneName => campSceneName;
+        public float NightmareStartleDuration => nightmareStartleDuration;
+        public float NightmareStartleAmount => nightmareStartleAmount;
+        public float NightmareStartleShake => nightmareStartleShake;
+        public int NightmareBreathCount => nightmareBreathCount;
+        public float NightmareBreathDuration => nightmareBreathDuration;
+        public float NightmareBreathScale => nightmareBreathScale;
+        public float NightmarePauseBeforeRise => nightmarePauseBeforeRise;
+        public float NightmareWorriedLinger => nightmareWorriedLinger;
+
+        /// <summary>Duración de la secuencia de pesadilla (sobresalto + respiraciones + pausa).</summary>
+        public float NightmareSequenceDuration =>
+            nightmareStartleDuration + nightmareBreathCount * nightmareBreathDuration + nightmarePauseBeforeRise;
         public string RaidSceneName => raidSceneName;
         public float DeathLossFraction => deathLossFraction;
         public float DeathDelay => deathDelay;

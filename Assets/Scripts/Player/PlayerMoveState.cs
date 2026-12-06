@@ -23,7 +23,7 @@ namespace DarkFantasyGD.Player
                 return;
             }
 
-            Vector2 targetVelocity = input.normalized * Controller.MovementData.MoveSpeed * Controller.ExternalSpeedMultiplier;
+            Vector2 targetVelocity = input.normalized * Controller.MovementData.EffectiveMoveSpeed * Controller.ExternalSpeedMultiplier;
             Controller.MoveTowards(targetVelocity, Controller.MovementData.Acceleration);
         }
     }

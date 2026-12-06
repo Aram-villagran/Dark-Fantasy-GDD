@@ -1,13 +1,12 @@
 using DarkFantasyGD.Combat;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace DarkFantasyGD.Core
 {
     /// <summary>
     /// Reinicio placeholder de la escena de prueba: al morir March o el enemigo muestra un mensaje y
-    /// recarga la escena tras un retardo. La tecla R reinicia en cualquier momento.
+    /// recarga la escena tras un retardo. R ya no reinicia: está reservada a perdonar durante el Veredicto.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class TestSceneRestarter : MonoBehaviour
@@ -21,7 +20,6 @@ namespace DarkFantasyGD.Core
         [Tooltip("Si es false, la muerte del jugador no programa recarga (la gestiona RaidDeathLoop).")]
         [SerializeField] private bool reloadOnPlayerDeath = true;
 
-        private InputAction _restartAction;
         private string _message;
         private float _restartTime;
         private bool _pending;
@@ -44,24 +42,12 @@ namespace DarkFantasyGD.Core
         {
             playerHealth.Died += HandlePlayerDied;
             enemyHealth.Died += HandleEnemyDied;
-
-            _restartAction = new InputAction("Restart", InputActionType.Button, "<Keyboard>/r");
-            _restartAction.performed += HandleRestartPressed;
-            _restartAction.Enable();
         }
 
         private void OnDisable()
         {
             if (playerHealth != null) playerHealth.Died -= HandlePlayerDied;
             if (enemyHealth != null) enemyHealth.Died -= HandleEnemyDied;
-
-            if (_restartAction != null)
-            {
-                _restartAction.performed -= HandleRestartPressed;
-                _restartAction.Disable();
-                _restartAction.Dispose();
-                _restartAction = null;
-            }
         }
 
         private void Update()
@@ -92,7 +78,7 @@ namespace DarkFantasyGD.Core
 
             GUI.Label(
                 new Rect(0f, Screen.height * 0.3f, Screen.width, 120f),
-                _message + "\nReiniciando... (R para reiniciar ya)",
+                _message + "\nReiniciando...",
                 _style);
         }
 
@@ -121,11 +107,6 @@ namespace DarkFantasyGD.Core
             _message = message;
             _pending = true;
             _restartTime = Time.time + restartDelay;
-        }
-
-        private void HandleRestartPressed(InputAction.CallbackContext context)
-        {
-            Restart();
         }
 
         private void Restart()

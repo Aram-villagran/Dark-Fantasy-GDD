@@ -409,6 +409,9 @@ namespace DarkFantasyGD.EditorTools
                 changes++;
             }
 
+            // Datos de movimiento propios de Tessa: sin el +12% de March, para no alterar el Acto III.
+            AssignReference(tessa, "movementData", EnsureTessaMovementData(ref changes), ref changes);
+
             SpriteRenderer tessaRenderer = tessa.GetComponent<SpriteRenderer>();
             EnsureAct3Tint(tessaRenderer, new Color(1f, 0.95f, 0.8f), ref changes);
             PaleMarks tessaMarks = EnsurePaleMarks(tessa.gameObject, tessa.transform, tessaRenderer, kit.Circle, kit.Unlit,
@@ -556,17 +559,8 @@ namespace DarkFantasyGD.EditorTools
             ClosingSubtitle nameSubtitle = EnsureAct2Subtitle(scene, p + "NameSubtitle", true, 34, ref changes);
             ClosingSubtitle lineSubtitle = EnsureAct2Subtitle(scene, p + "LineSubtitle", false, 26, ref changes);
 
-            // Cámara lenta de 1 s para los dos enemigos con peso y Malen.
-            WeightyMercySlowMotion slowMotion = FindComponent<WeightyMercySlowMotion>(scene);
-            if (slowMotion == null)
-            {
-                slowMotion = new GameObject(p + "SlowMotion").AddComponent<WeightyMercySlowMotion>();
-                changes++;
-            }
-
-            AssignReference(slowMotion, "data", moralityData, ref changes);
-            EnsureObjectArrayExact(slowMotion, "targets",
-                new UnityEngine.Object[] { weighties[0], weighties[1], malen }, ref changes);
+            // La cámara lenta ya es del Veredicto del jugador: se retira el objeto de la antigua cámara lenta.
+            RemoveLegacySlowMotion(scene, ref changes);
 
             // Muerte de March: igual que en las incursiones del Acto II (Kip lo arrastra y vuelve al campamento).
             RaidDeathLoop deathLoop = FindComponent<RaidDeathLoop>(scene);

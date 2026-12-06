@@ -24,7 +24,7 @@ namespace DarkFantasyGD.Story
         [SerializeField] private PlayerFeedbackTint parryColors;
         [SerializeField] private SpriteRenderer visual;
         [SerializeField] private PaleMarks marks;
-        [Tooltip("Enemigos del flashback (lista manual, como la de WeightyMercySlowMotion).")]
+        [Tooltip("Enemigos del flashback (lista manual hasta que exista un registro de enemigos).")]
         [SerializeField] private TrainingAttacker[] enemies = new TrainingAttacker[0];
 
         private Color _baseColor = Color.white;

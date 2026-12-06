@@ -26,6 +26,9 @@ namespace DarkFantasyGD.EditorTools
         public const string Act2MonasteryZoneAssetPath = StoryDataFolder + "/Act2MonasteryZone.asset";
         public const string Act2WeightyHealthAssetPath = StoryDataFolder + "/Act2WeightyEnemyHealth.asset";
 
+        /// <summary>Datos de la fauna mutada del Acto II: los mismos valores que el común, pero sin conciencia (bestia).</summary>
+        public const string Act2BeastAttackerAssetPath = CombatDataFolder + "/Act2BeastAttacker.asset";
+
         public const string Act2GrietaScenePath = LevelsFolder + "/Act2_Grieta.unity";
         public const string Act2MalenScenePath = LevelsFolder + "/Act2_Malen.unity";
         public const string Act2MonasteryScenePath = LevelsFolder + "/Act2_Monasterio.unity";
@@ -293,6 +296,36 @@ namespace DarkFantasyGD.EditorTools
             return go;
         }
 
+        /// <summary>
+        /// Crea (solo si falta) los datos de la fauna mutada del Acto II copiando al común y marcándola como bestia
+        /// (conscious = false): el parry la aturde pero no abre el Veredicto. Si ya existe se corrige la marca.
+        /// </summary>
+        private static TrainingAttackerData EnsureAct2BeastAttackerData(TrainingAttackerData source, ref int changes)
+        {
+            TrainingAttackerData beast = AssetDatabase.LoadAssetAtPath<TrainingAttackerData>(Act2BeastAttackerAssetPath);
+            if (beast != null)
+            {
+                if (beast.Conscious)
+                {
+                    beast.SetConscious(false);
+                    EditorUtility.SetDirty(beast);
+                    AssetDatabase.SaveAssets();
+                    changes++;
+                }
+
+                return beast;
+            }
+
+            EnsureFolder(CombatDataFolder);
+            beast = ScriptableObject.CreateInstance<TrainingAttackerData>();
+            EditorUtility.CopySerialized(source, beast);
+            beast.SetConscious(false);
+            AssetDatabase.CreateAsset(beast, Act2BeastAttackerAssetPath);
+            AssetDatabase.SaveAssets();
+            changes++;
+            return beast;
+        }
+
         // ------------------------------------------------------------------ Act2_Grieta / Act2_Monasterio
 
         private static bool SetupAct2RaidScene(Act2RaidTheme theme, ref int changes)
@@ -323,6 +356,7 @@ namespace DarkFantasyGD.EditorTools
             MoralityData moralityData = EnsureDataAsset<MoralityData>(MoralityDataFolder + "/DefaultMorality.asset", ref changes);
             TrainingAttackerData commonData = EnsureDefaultTrainingAttackerData();
             TrainingAttackerData weightyData = EnsureWeightyAttackerData(commonData, ref changes);
+            TrainingAttackerData beastData = EnsureAct2BeastAttackerData(commonData, ref changes);
             HealthData commonHealth = EnsureHealthData(Act1CommonHealthAssetPath, 40f, 0.25f, 6f, 0.1f, ref changes);
             HealthData weightyHealth = EnsureHealthData(Act2WeightyHealthAssetPath, 70f, 0.25f, 6f, 0.1f, ref changes);
             Material unlit = LoadUnlitMaterial();
@@ -371,7 +405,7 @@ namespace DarkFantasyGD.EditorTools
             for (int i = 0; i < commons.Length; i++)
             {
                 commons[i] = EnsureAct1Enemy(scene, p + "CommonEnemy_" + (i + 1), Act2RaidCommonPositions[i], characterSprite,
-                    theme.CommonColor, commonData, commonHealth, march.transform, new Color(0.85f, 0.15f, 0.15f), ref changes);
+                    theme.CommonColor, beastData, commonHealth, march.transform, new Color(0.85f, 0.15f, 0.15f), ref changes);
             }
 
             TrainingAttacker weighty = EnsureAct1Enemy(scene, p + "WeightyEnemy", Act2RaidWeightyPosition, characterSprite,
@@ -419,16 +453,8 @@ namespace DarkFantasyGD.EditorTools
             EnsureObjectArrayExact(kip, "pointTargets",
                 new UnityEngine.Object[] { weighty.transform, exit.transform }, ref changes);
 
-            // Cámara lenta de 1 s del enemigo con peso (existente).
-            WeightyMercySlowMotion slowMotion = FindComponent<WeightyMercySlowMotion>(scene);
-            if (slowMotion == null)
-            {
-                slowMotion = new GameObject(p + "SlowMotion").AddComponent<WeightyMercySlowMotion>();
-                changes++;
-            }
-
-            AssignReference(slowMotion, "data", moralityData, ref changes);
-            EnsureObjectArray(slowMotion, "targets", weighty, ref changes);
+            // La cámara lenta ya es del Veredicto del jugador: se retira el objeto de la antigua cámara lenta.
+            RemoveLegacySlowMotion(scene, ref changes);
 
             RaidDeathLoop deathLoop = FindComponent<RaidDeathLoop>(scene);
             if (deathLoop == null)
@@ -513,7 +539,7 @@ namespace DarkFantasyGD.EditorTools
             CampLoopData loopData = EnsureDataAsset<CampLoopData>(CampLoopAssetPath, ref changes);
             Act1Data act1Data = EnsureDataAsset<Act1Data>(Act1DataAssetPath, ref changes);
             Act2Data act2Data = EnsureDataAsset<Act2Data>(Act2DataAssetPath, ref changes);
-            TrainingAttackerData commonData = EnsureDefaultTrainingAttackerData();
+            TrainingAttackerData beastData = EnsureAct2BeastAttackerData(EnsureDefaultTrainingAttackerData(), ref changes);
             HealthData commonHealth = EnsureHealthData(Act1CommonHealthAssetPath, 40f, 0.25f, 6f, 0.1f, ref changes);
             Material unlit = LoadUnlitMaterial();
             Material lit = LoadSpriteMaterial();
@@ -557,7 +583,7 @@ namespace DarkFantasyGD.EditorTools
             for (int i = 0; i < enemies.Length; i++)
             {
                 enemies[i] = EnsureAct1Enemy(scene, p + "Enemy_" + (i + 1), Act2MalenEnemyPositions[i], characterSprite,
-                    new Color(0.5f, 0.6f, 0.7f), commonData, commonHealth, malen.transform, new Color(0.85f, 0.15f, 0.15f),
+                    new Color(0.5f, 0.6f, 0.7f), beastData, commonHealth, malen.transform, new Color(0.85f, 0.15f, 0.15f),
                     ref changes);
             }
 

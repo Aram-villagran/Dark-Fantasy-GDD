@@ -657,14 +657,12 @@ namespace DarkFantasyGD.EditorTools
 
             PlayerController player = null;
             Camera sceneCamera = null;
-            WeightyMercySlowMotion slowMotion = null;
             MoralityDebugPanel debugPanel = null;
             List<TrainingAttacker> attackers = new List<TrainingAttacker>();
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 if (player == null) player = root.GetComponentInChildren<PlayerController>(true);
                 if (sceneCamera == null) sceneCamera = root.GetComponentInChildren<Camera>(true);
-                if (slowMotion == null) slowMotion = root.GetComponentInChildren<WeightyMercySlowMotion>(true);
                 if (debugPanel == null) debugPanel = root.GetComponentInChildren<MoralityDebugPanel>(true);
                 attackers.AddRange(root.GetComponentsInChildren<TrainingAttacker>(true));
             }
@@ -699,15 +697,8 @@ namespace DarkFantasyGD.EditorTools
             AssignReference(player, "morality", playerMorality, ref changes);
             AssignReference(player, "radianceData", radianceData, ref changes);
 
-            // Cámara lenta del enemigo con peso.
-            if (slowMotion == null)
-            {
-                slowMotion = new GameObject("Morality_SlowMotion").AddComponent<WeightyMercySlowMotion>();
-                changes++;
-            }
-
-            AssignReference(slowMotion, "data", moralityData, ref changes);
-            EnsureObjectArray(slowMotion, "targets", attacker, ref changes);
+            // La cámara lenta ya es del Veredicto del jugador: se retira el objeto de la antigua cámara lenta.
+            RemoveLegacySlowMotion(scene, ref changes);
 
             // Aviso de rematar o perdonar sobre el enemigo.
             MercyPromptPlaceholder prompt = attacker.GetComponent<MercyPromptPlaceholder>();
@@ -791,6 +782,42 @@ namespace DarkFantasyGD.EditorTools
             AssetDatabase.SaveAssets();
             changes++;
             return weighty;
+        }
+
+        /// <summary>
+        /// Elimina los objetos vacíos que alojaban el antiguo script de cámara lenta (WeightyMercySlowMotion, ya borrado):
+        /// quedan en las escenas como GameObjects con un script perdido. Solo borra los que se llaman "...SlowMotion"
+        /// y no tienen más componentes que el Transform y el script perdido.
+        /// </summary>
+        private static void RemoveLegacySlowMotion(Scene scene, ref int changes)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (!root.name.EndsWith("SlowMotion", System.StringComparison.Ordinal)
+                    || GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(root) == 0
+                    || root.transform.childCount > 0
+                    || root.GetComponents<Component>().Length > 2)
+                {
+                    continue;
+                }
+
+                UnityEngine.Object.DestroyImmediate(root);
+                changes++;
+            }
+        }
+
+        /// <summary>True si algún objeto raíz de la escena tiene un nombre que termina en el sufijo dado (para checks).</summary>
+        public static bool HasRootEndingWith(Scene scene, string suffix)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name.EndsWith(suffix, System.StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Deja el array serializado con un único elemento (idempotente).</summary>

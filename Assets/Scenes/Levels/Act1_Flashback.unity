@@ -574,12 +574,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Player.PlayerFeedbackTint
   controller: {fileID: 131385911}
   spriteRenderer: {fileID: 131385910}
-  hitColor: {r: 1, g: 0.15, b: 0.15, a: 1}
+  hitFlashTint: {r: 0.93, g: 0.9, b: 0.8, a: 1}
   deadColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
-  exposedColor: {r: 0.5, g: 0.05, b: 0.05, a: 1}
+  parryFailColor: {r: 0.36, g: 0.37, b: 0.4, a: 1}
   parryWindowColor: {r: 0, g: 1, b: 1, a: 1}
   parryRecoveryColor: {r: 0.45, g: 0.55, b: 0.7, a: 1}
-  counterWindowColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
   deflectFlashColor: {r: 1, g: 1, b: 1, a: 1}
   radianceFlashColor: {r: 1, g: 1, b: 0.8, a: 1}
   selfDamageFlashColor: {r: 0.8, g: 0.2, b: 0.9, a: 1}
@@ -1756,12 +1755,14 @@ MonoBehaviour:
   telegraphOutline: {fileID: 664852361}
   telegraphProgress: {fileID: 762011069}
   health: {fileID: 667784400}
-  telegraphColor: {r: 1, g: 0.55, b: 0.1, a: 1}
+  lethalTelegraphColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
   stunColor: {r: 0.3, g: 0.45, b: 1, a: 1}
-  hitFlashColor: {r: 1, g: 0, b: 0, a: 1}
+  hitFlashTint: {r: 0.93, g: 0.9, b: 0.8, a: 1}
   hitFlashDuration: 0.12
   outlineColor: {r: 1, g: 0.7, b: 0.15, a: 1}
-  progressColor: {r: 1, g: 0.25, b: 0.1, a: 1}
+  lethalProgressColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
+  executeFlashColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
+  executeFlashDuration: 0.25
   strikeFlashColor: {r: 1, g: 0.9, b: 0.9, a: 1}
   strikeFlashDuration: 0.1
   deadColor: {r: 0.25, g: 0.25, b: 0.25, a: 0.5}
@@ -2422,12 +2423,14 @@ MonoBehaviour:
   telegraphOutline: {fileID: 329197896}
   telegraphProgress: {fileID: 275362371}
   health: {fileID: 774696769}
-  telegraphColor: {r: 1, g: 0.55, b: 0.1, a: 1}
+  lethalTelegraphColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
   stunColor: {r: 0.3, g: 0.45, b: 1, a: 1}
-  hitFlashColor: {r: 1, g: 0, b: 0, a: 1}
+  hitFlashTint: {r: 0.93, g: 0.9, b: 0.8, a: 1}
   hitFlashDuration: 0.12
   outlineColor: {r: 1, g: 0.7, b: 0.15, a: 1}
-  progressColor: {r: 1, g: 0.25, b: 0.1, a: 1}
+  lethalProgressColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
+  executeFlashColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
+  executeFlashDuration: 0.25
   strikeFlashColor: {r: 1, g: 0.9, b: 0.9, a: 1}
   strikeFlashDuration: 0.1
   deadColor: {r: 0.25, g: 0.25, b: 0.25, a: 0.5}
@@ -2775,12 +2778,14 @@ MonoBehaviour:
   telegraphOutline: {fileID: 1281696702}
   telegraphProgress: {fileID: 841140318}
   health: {fileID: 995306264}
-  telegraphColor: {r: 1, g: 0.55, b: 0.1, a: 1}
+  lethalTelegraphColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
   stunColor: {r: 0.3, g: 0.45, b: 1, a: 1}
-  hitFlashColor: {r: 1, g: 0, b: 0, a: 1}
+  hitFlashTint: {r: 0.93, g: 0.9, b: 0.8, a: 1}
   hitFlashDuration: 0.12
   outlineColor: {r: 1, g: 0.7, b: 0.15, a: 1}
-  progressColor: {r: 1, g: 0.25, b: 0.1, a: 1}
+  lethalProgressColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
+  executeFlashColor: {r: 0.86, g: 0.08, b: 0.24, a: 1}
+  executeFlashDuration: 0.25
   strikeFlashColor: {r: 1, g: 0.9, b: 0.9, a: 1}
   strikeFlashDuration: 0.1
   deadColor: {r: 0.25, g: 0.25, b: 0.25, a: 0.5}
@@ -4163,6 +4168,95 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
+--- !u!1 &1609862303
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1609862307}
+  - component: {fileID: 1609862304}
+  - component: {fileID: 1609862306}
+  - component: {fileID: 1609862305}
+  m_Layer: 5
+  m_Name: VerdictVignette
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1609862304
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1609862303}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8318940b37687b40921b24ad4e61767, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.UI.VerdictVignetteView
+  image: {fileID: 1609862305}
+--- !u!114 &1609862305
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1609862303}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 0, g: 0, b: 0, a: 0}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &1609862306
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1609862303}
+  m_CullTransparentMesh: 1
+--- !u!224 &1609862307
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1609862303}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1769158758}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1738054478
 GameObject:
   m_ObjectHideFlags: 0
@@ -4289,12 +4383,14 @@ MonoBehaviour:
   config: {fileID: 11400000, guid: da23344bc63cb344c822619769390342, type: 2}
   marchHealth: {fileID: 131385908}
   morality: {fileID: 0}
+  march: {fileID: 131385911}
   mercyHints: []
   session: {fileID: 0}
   healthView: {fileID: 538990706}
   moralityView: {fileID: 1421199903}
   scrapView: {fileID: 623141527}
   mercyView: {fileID: 2138122677}
+  verdictView: {fileID: 1609862304}
 --- !u!114 &1769158756
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4354,6 +4450,7 @@ RectTransform:
   m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1609862307}
   - {fileID: 538990707}
   - {fileID: 1421199904}
   - {fileID: 623141528}

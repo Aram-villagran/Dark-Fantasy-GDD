@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DarkFantasyGD.Companion
 {
-    /// <summary>Parámetros de Kip: seguimiento, escondite, chatarra, reacciones y rescate.</summary>
+    /// <summary>Parámetros de Kip: seguimiento, escondite, chatarra, testigo del Veredicto y rescate.</summary>
     [CreateAssetMenu(fileName = "KipData", menuName = "DarkFantasyGD/Companion/Kip Data")]
     public sealed class KipData : ScriptableObject
     {
@@ -50,23 +50,25 @@ namespace DarkFantasyGD.Companion
         [SerializeField, Min(0f)] private float pointLean = 0.18f;
         [SerializeField] private Color pointTint = new Color(0.95f, 0.9f, 0.6f, 1f);
 
-        [Header("Reacción: rematar (PENDIENTE en el GDD, placeholder visual)")]
-        [SerializeField, Min(0f)] private float executeDuration = 1.1f;
-        [SerializeField] private Color executeTint = new Color(0.55f, 0.65f, 0.9f, 1f);
-        [SerializeField, Min(0f)] private float executeRecoil = 1.0f;
-        [SerializeField, Min(0f)] private float executeShake = 0.06f;
-
-        [Header("Reacción: perdonar (PENDIENTE en el GDD, placeholder visual)")]
-        [SerializeField, Min(0f)] private float spareDuration = 1.1f;
-        [SerializeField] private Color spareTint = new Color(1f, 0.85f, 0.55f, 1f);
-        [SerializeField, Min(0f)] private float spareApproach = 0.8f;
-        [Tooltip("Kip no se acerca a March por debajo de esta distancia al perdonar.")]
-        [SerializeField, Min(0f)] private float spareMinDistance = 0.9f;
-
-        [Header("Reacción: enemigo con peso")]
-        [Tooltip("Multiplica duración, desplazamiento y temblor de la reacción.")]
-        [SerializeField, Min(1f)] private float weightyMultiplier = 1.6f;
-        [SerializeField, Min(0f)] private float reactSpeed = 4f;
+        [Header("Testigo del Veredicto (piedra placeholder)")]
+        [Tooltip("Color de la piedra placeholder.")]
+        [SerializeField] private Color stoneColor = new Color(0.45f, 0.45f, 0.48f, 1f);
+        [Tooltip("Escala local de la piedra respecto a Kip.")]
+        [SerializeField, Min(0.01f)] private float stoneScale = 0.35f;
+        [Tooltip("Posición local de la piedra en reposo (a un lado, a la altura de la mano).")]
+        [SerializeField] private Vector2 stoneRestOffset = new Vector2(0.55f, -0.1f);
+        [Tooltip("Posición local de la piedra alzada (sobre la cabeza).")]
+        [SerializeField] private Vector2 stoneRaisedOffset = new Vector2(0.3f, 0.85f);
+        [Tooltip("Segundos (sin escalar) que tarda la piedra en subir o bajar.")]
+        [SerializeField, Min(0.01f)] private float stoneMoveDuration = 0.35f;
+        [Tooltip("Cuánto cae extra la piedra mientras Kip tiene la cabeza gacha tras un remate.")]
+        [SerializeField, Min(0f)] private float stoneBowDrop = 0.25f;
+        [Tooltip("Fracción de altura que se pierde al agachar la cabeza (0 = nada, 0.28 = aplastado un 28 por ciento).")]
+        [SerializeField, Range(0f, 0.6f)] private float bowSquash = 0.28f;
+        [Tooltip("Segundos (sin escalar) que mantiene la cabeza gacha tras un remate.")]
+        [SerializeField, Min(0f)] private float bowDuration = 2.5f;
+        [Tooltip("Segundos (sin escalar) que tarda en agachar y en volver a erguirse.")]
+        [SerializeField, Min(0.01f)] private float bowTransition = 0.3f;
 
         [Header("Rescate")]
         [SerializeField, Min(0f)] private float dragSpeed = 1.8f;
@@ -100,18 +102,25 @@ namespace DarkFantasyGD.Companion
         public float PointBobFrequency => pointBobFrequency;
         public float PointLean => pointLean;
         public Color PointTint => pointTint;
-        public float ExecuteDuration => executeDuration;
-        public Color ExecuteTint => executeTint;
-        public float ExecuteRecoil => executeRecoil;
-        public float ExecuteShake => executeShake;
-        public float SpareDuration => spareDuration;
-        public Color SpareTint => spareTint;
-        public float SpareApproach => spareApproach;
-        public float SpareMinDistance => spareMinDistance;
-        public float WeightyMultiplier => weightyMultiplier;
-        public float ReactSpeed => reactSpeed;
+        public Color StoneColor => stoneColor;
+        public float StoneScale => stoneScale;
+        public Vector2 StoneRestOffset => stoneRestOffset;
+        public Vector2 StoneRaisedOffset => stoneRaisedOffset;
+        public float StoneMoveDuration => stoneMoveDuration;
+        public float StoneBowDrop => stoneBowDrop;
+        public float BowSquash => bowSquash;
+        public float BowDuration => bowDuration;
+        public float BowTransition => bowTransition;
         public float DragSpeed => dragSpeed;
         public float DragHoldDistance => dragHoldDistance;
         public float VisualLerpSpeed => visualLerpSpeed;
+
+        /// <summary>True si los valores del testigo del Veredicto son coherentes (los usa el check del editor).</summary>
+        public bool IsStoneConfigValid()
+        {
+            return stoneScale > 0f && stoneMoveDuration > 0f && bowTransition > 0f && bowDuration >= 0f
+                && bowSquash >= 0f && bowSquash < 1f && stoneColor.a > 0f
+                && (stoneRaisedOffset - stoneRestOffset).sqrMagnitude > 0.0001f;
+        }
     }
 }
