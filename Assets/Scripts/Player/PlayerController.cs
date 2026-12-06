@@ -62,6 +62,9 @@ namespace DarkFantasyGD.Player
             morality != null ? morality.CurrentProfile : DarkFantasyGD.Morality.MoralStyleProfile.Neutral;
         public PlayerInputReader Input => inputReader;
         public Rigidbody2D Body => _body;
+
+        /// <summary>Multiplicador externo de la velocidad de movimiento (1 = sin cambio). Solo afecta al caminar.</summary>
+        public float ExternalSpeedMultiplier { get; set; } = 1f;
         public Vector2 MoveInput => inputReader != null ? inputReader.MoveInput : Vector2.zero;
         public Vector2 FacingDirection { get; private set; } = Vector2.down;
         /// <summary>True durante el dash o mientras dure la invulnerabilidad extra por estilo moral.</summary>

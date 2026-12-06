@@ -56,6 +56,8 @@ namespace DarkFantasyGD.Combat
         private Color _baseColor = Color.white;
         private Phase _phase = Phase.Idle;
         private float _phaseTimer;
+        private float _telegraphDuration = 1f;
+        private bool _vulnerabilityAnnounced;
         private float _hitFlashTimer;
         private float _strikeFlashTimer;
         private Vector2 _lockedDirection = Vector2.right;
@@ -118,9 +120,58 @@ namespace DarkFantasyGD.Combat
         /// <summary>Se dispara al resolverse un remate o un perdón.</summary>
         public event Action<MercyDecision> MercyResolved;
 
+        // ---- Hooks aditivos del jefe del Acto III (Act3MalenBoss); sus valores por defecto no cambian nada ----
+
+        /// <summary>
+        /// Si es true, el enemigo no es vulnerable: IsVulnerable es false, TryExecute/TrySpare devuelven false y al
+        /// aturdirse por parry NO se emite VulnerabilityStarted (el aturdimiento sí ocurre: ventana de contraataque).
+        /// </summary>
+        public bool MercyLocked { get; set; }
+
+        /// <summary>Si es true, ReceiveHit no aplica daño, emite HitGuarded y devuelve Ignored (sin efectos colaterales para el atacante).</summary>
+        public bool Guarding { get; set; }
+
+        /// <summary>Multiplicador de la duración del aviso (telegraph) de los próximos ataques. 1 = datos sin tocar.</summary>
+        public float TelegraphMultiplier { get; set; } = 1f;
+
+        /// <summary>Si tiene valor, sustituye la velocidad que el enemigo pondría en FixedUpdate (salvo muerte y knockback).</summary>
+        public Vector2? MovementOverride { get; set; }
+
+        /// <summary>Se emite en cada golpe del jugador que va a ser procesado, antes de comprobar Guarding (permite decidir un bloqueo).</summary>
+        public event Action HitIncoming;
+
+        /// <summary>Se emite cuando un golpe del jugador es bloqueado por Guarding.</summary>
+        public event Action HitGuarded;
+
+        /// <summary>Cambia el color base del sprite (tinte persistente, p. ej. fase final del jefe).</summary>
+        public void SetBaseColor(Color color)
+        {
+            _baseColor = color;
+        }
+
+        /// <summary>
+        /// Inicia un aviso de golpe inmediatamente hacia el objetivo (encadenar combos). Válido desde Idle, Approach
+        /// o Recover; devuelve false si está en Telegraph, Stunned, Dead o Spared, o si no hay objetivo.
+        /// </summary>
+        public bool TryBeginTelegraphNow()
+        {
+            if (target == null || data == null)
+            {
+                return false;
+            }
+
+            if (_phase != Phase.Idle && _phase != Phase.Approach && _phase != Phase.Recover)
+            {
+                return false;
+            }
+
+            BeginTelegraph();
+            return true;
+        }
+
         // ---- IMercyTarget ----
 
-        public bool IsVulnerable => _phase == Phase.Stunned && (health == null || !health.IsDead);
+        public bool IsVulnerable => !MercyLocked && _phase == Phase.Stunned && (health == null || !health.IsDead);
 
         public EnemyWeight Weight => data != null ? data.Weight : EnemyWeight.Common;
 
@@ -355,6 +406,12 @@ namespace DarkFantasyGD.Combat
                 return;
             }
 
+            if (MovementOverride.HasValue)
+            {
+                body.linearVelocity = MovementOverride.Value;
+                return;
+            }
+
             if (_phase == Phase.Approach && target != null)
             {
                 Vector2 toTarget = (Vector2)target.position - body.position;
@@ -405,6 +462,13 @@ namespace DarkFantasyGD.Combat
         {
             if (_phase == Phase.Dead || _phase == Phase.Spared || (health != null && (health.IsDead || health.IsInvulnerable)))
             {
+                return HitResult.Ignored;
+            }
+
+            HitIncoming?.Invoke();
+            if (Guarding)
+            {
+                HitGuarded?.Invoke();
                 return HitResult.Ignored;
             }
 
@@ -477,11 +541,17 @@ namespace DarkFantasyGD.Combat
             }
             else if (distance <= data.AttackRange)
             {
-                // Bloquea la dirección hacia el objetivo en cualquier ángulo (360 grados).
-                Vector2 toTarget = (Vector2)target.position - (Vector2)transform.position;
-                _lockedDirection = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : _lockedDirection;
-                SetPhase(Phase.Telegraph, data.TelegraphDuration);
+                BeginTelegraph();
             }
+        }
+
+        /// <summary>Bloquea la dirección hacia el objetivo en cualquier ángulo (360 grados) y empieza el aviso.</summary>
+        private void BeginTelegraph()
+        {
+            Vector2 toTarget = (Vector2)target.position - (Vector2)transform.position;
+            _lockedDirection = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : _lockedDirection;
+            _telegraphDuration = data.TelegraphDuration * TelegraphMultiplier;
+            SetPhase(Phase.Telegraph, _telegraphDuration);
         }
 
         private void Strike()
@@ -525,11 +595,20 @@ namespace DarkFantasyGD.Combat
 
             if (phase == Phase.Stunned && previous != Phase.Stunned)
             {
-                VulnerabilityStarted?.Invoke(this);
+                // Con MercyLocked el aturdimiento ocurre pero no se anuncia la vulnerabilidad.
+                _vulnerabilityAnnounced = !MercyLocked;
+                if (_vulnerabilityAnnounced)
+                {
+                    VulnerabilityStarted?.Invoke(this);
+                }
             }
             else if (previous == Phase.Stunned && phase != Phase.Stunned)
             {
-                VulnerabilityEnded?.Invoke(this);
+                if (_vulnerabilityAnnounced)
+                {
+                    _vulnerabilityAnnounced = false;
+                    VulnerabilityEnded?.Invoke(this);
+                }
             }
         }
 
@@ -552,7 +631,7 @@ namespace DarkFantasyGD.Combat
 
             if (_phase == Phase.Telegraph)
             {
-                float t = 1f - Mathf.Clamp01(_phaseTimer / data.TelegraphDuration);
+                float t = 1f - Mathf.Clamp01(_phaseTimer / _telegraphDuration);
                 DrawOutline(origin, outlineColor);
                 DrawProgress(origin, t * data.StrikeRange, progressColor);
             }

@@ -473,3 +473,24 @@ Camp -> Act2_Grieta (incursión; decide `GrietaDecided`) -> Act2_Malen (se juega
 ### Pendiente
 - Ejecutar `DarkFantasyGD/Setup Act2` en Unity (y repetirlo: debe dar 0 cambios), luego `Checks/Act2`, `Checks/Act2 (Play Mode)` y los checks de Acto I/Camp ajustados.
 - Probar a mano la sensación de la escena de Malen (compuerta, herido, línea), la revelación y la visión de Tessa.
+
+## Tarea 7 — Acto III (2026-12-05, sin commitear)
+
+### Qué se hizo
+- **Runtime** (`Core` y `Story`): `Act3Step`, `KipTruthChoice`, `KipFinalReaction`, `Act3MalenOutcome` y en `RunSession` `AdvanceAct3/Act3Changed`, `RecordKipTruthChoice`, `RecordKipReaction`, `RecordMalenOutcome`; `Act3Data` (escenas, tablas de reacción de Kip por nivel moral, escena de Tessa, Bóveda, duelo con Malen, finales banda x desenlace), `Act3Rules`, `Act3CampRouter`, `Act3EntryGuard`, directores de las cuatro escenas, `Act3KipActor` y `Act3MalenBoss`. `TrainingAttacker` gana hooks aditivos (`MercyLocked`, `Guarding`, `HitIncoming`, `TelegraphMultiplier`, `TryBeginTelegraphNow`, `MovementOverride`) sin cambiar el comportamiento por defecto.
+- **Editor**: `DevSetupAct3` (menú `DarkFantasyGD/Setup Act3`, idempotente) crea assets y escenas y las añade a Build Settings.
+- **Checks nuevos**: `Act3Checks` (estático, `Checks/Act3`: assets, reglas puras, referencias no nulas de cada director, Camp y Build Settings) y `Act3PlaymodeChecks` (`Checks/Act3 (Play Mode)`: router, último fuego contando con niveles 1/2/3/5 y callando, Tessa, Bóveda con incursión, decisiones +8/-15, descubrimiento de Kip, duelo con piedad bloqueada, fase final, parry y cámara lenta, desenlaces, revivir sin decisión, recarga de la Bóveda y seis combinaciones de epílogo más el cierre). Los directores usan una copia en memoria de `Act3Data` con tiempos cortos.
+- **Checks existentes ajustados** (cambio intencionado: con el Acto II cerrado la salida de Camp va a Act3_LastFire hasta cerrar el Acto III): `Act1PlaymodeChecks.CaseExitRouting`, `CampPlaymodeChecks` (cierran también el Acto III) y `Act2PlaymodeChecks.CaseCampRouter` (nuevo caso: Act2 Closed + Act3 sin empezar -> LastFire).
+
+### Flujo de escenas
+Camp -> Act3_LastFire (contar a Kip o callar; `KipDecided`; la salida del cráter lleva directa a Tessa) -> Act3_Tessa (tres días; `TessaSceneDone`) -> Act3_Boveda (incursión, dos enemigos con peso decididos: `VaultWeightyDecided`; arena; si Kip no sabe la verdad, descubrimiento; duelo con Malen; `MalenDecided`) -> Act3_Epilogue (final según banda moral x desenlace x reacción de Kip; `Closed`) -> Camp (la salida vuelve a la escena de `CampLoopData`).
+
+### Pendiente de prueba humana
+- Sensación y tiempos del duelo con Malen (combo, embestida, guardia, fase final lenta, ventana del parry y cámara lenta).
+- Legibilidad de Malen en la fase final (tinte, aviso lento) y de los avisos de rematar/perdonar.
+- Tiempos de las escenas (líneas, descubrimiento, fundidos) y ritmo del epílogo.
+- `RaidDeathLoop` en la Bóveda puede esperar su tope de 10 s si Kip ya se fue (Leaves/Avenges): morir tras la marcha de Kip tarda más en volver a Camp.
+- Los valores marcados PROPUESTA en `Act3Data` (tablas de reacción, finales, textos) no están cerrados en el GDD.
+
+### Ajuste de runtime durante la verificación
+- `Act3CampRouter.Apply`: con `Act3Step.Closed` ahora llama a `exit.ClearSceneOverride()` (antes no hacía nada y, con Camp ya cargado, el override anterior quedaba puesto). En el juego real no se notaba porque Camp se recarga al volver del epílogo.

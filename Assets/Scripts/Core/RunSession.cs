@@ -29,6 +29,11 @@ namespace DarkFantasyGD.Core
         [NonSerialized] private int _lastDeathLoss;
         [NonSerialized] private Act1Step _act1Step;
         [NonSerialized] private Act2Step _act2Step;
+        [NonSerialized] private Act3Step _act3Step;
+        [NonSerialized] private KipTruthChoice _kipTruthChoice;
+        [NonSerialized] private KipFinalReaction _kipReaction;
+        [NonSerialized] private Act3MalenOutcome _malenOutcome;
+        [NonSerialized] private int _finalMoralLevel;
         [NonSerialized] private Act1WeightyOutcome _firstWeightyOutcome;
         [NonSerialized] private int _raidsBegun;
         [NonSerialized] private bool _pendingOpeningArrival;
@@ -79,6 +84,80 @@ namespace DarkFantasyGD.Core
 
             _act2Step = step;
             Act2Changed?.Invoke(_act2Step);
+            return true;
+        }
+
+        /// <summary>Se emite al avanzar el paso del Acto III (con el paso actual).</summary>
+        public event Action<Act3Step> Act3Changed;
+
+        /// <summary>Paso actual del Acto III (solo en memoria).</summary>
+        public Act3Step Act3Step { get { Sync(); return _act3Step; } }
+
+        /// <summary>
+        /// Avanza el paso del Acto III. Nunca retrocede ni repite: devuelve false si el paso no es posterior al actual.
+        /// </summary>
+        public bool AdvanceAct3(Act3Step step)
+        {
+            Sync();
+            if ((int)step <= (int)_act3Step)
+            {
+                return false;
+            }
+
+            _act3Step = step;
+            Act3Changed?.Invoke(_act3Step);
+            return true;
+        }
+
+        /// <summary>Qué hizo March con la verdad ante Kip (None si aún no ha decidido).</summary>
+        public KipTruthChoice KipTruthChoice { get { Sync(); return _kipTruthChoice; } }
+
+        /// <summary>Registra la decisión sobre la verdad de Kip. Solo cuenta la primera vez y no admite None.</summary>
+        public bool RecordKipTruthChoice(KipTruthChoice choice)
+        {
+            Sync();
+            if (choice == KipTruthChoice.None || _kipTruthChoice != KipTruthChoice.None)
+            {
+                return false;
+            }
+
+            _kipTruthChoice = choice;
+            return true;
+        }
+
+        /// <summary>Reacción final de Kip (None si aún no se ha registrado).</summary>
+        public KipFinalReaction KipReaction { get { Sync(); return _kipReaction; } }
+
+        /// <summary>Registra la reacción final de Kip. Solo cuenta la primera vez y no admite None.</summary>
+        public bool RecordKipReaction(KipFinalReaction reaction)
+        {
+            Sync();
+            if (reaction == KipFinalReaction.None || _kipReaction != KipFinalReaction.None)
+            {
+                return false;
+            }
+
+            _kipReaction = reaction;
+            return true;
+        }
+
+        /// <summary>Desenlace del duelo con Malen (None si aún no ha ocurrido).</summary>
+        public Act3MalenOutcome MalenOutcome { get { Sync(); return _malenOutcome; } }
+
+        /// <summary>Nivel moral de March (1..5) al decidir sobre Malen; 0 = sin registrar.</summary>
+        public int FinalMoralLevel { get { Sync(); return _finalMoralLevel; } }
+
+        /// <summary>Registra el desenlace de Malen y el nivel moral (acotado a 1..5). Solo cuenta la primera vez y no admite None.</summary>
+        public bool RecordMalenOutcome(Act3MalenOutcome outcome, int moralLevel)
+        {
+            Sync();
+            if (outcome == Act3MalenOutcome.None || _malenOutcome != Act3MalenOutcome.None)
+            {
+                return false;
+            }
+
+            _malenOutcome = outcome;
+            _finalMoralLevel = Mathf.Clamp(moralLevel, 1, 5);
             return true;
         }
 
@@ -246,6 +325,11 @@ namespace DarkFantasyGD.Core
             _lastDeathLoss = 0;
             _act1Step = Act1Step.NotStarted;
             _act2Step = Act2Step.NotStarted;
+            _act3Step = Act3Step.NotStarted;
+            _kipTruthChoice = KipTruthChoice.None;
+            _kipReaction = KipFinalReaction.None;
+            _malenOutcome = Act3MalenOutcome.None;
+            _finalMoralLevel = 0;
             _firstWeightyOutcome = Act1WeightyOutcome.None;
             _raidsBegun = 0;
             _pendingOpeningArrival = false;

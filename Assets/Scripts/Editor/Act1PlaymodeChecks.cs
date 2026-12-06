@@ -698,7 +698,12 @@ namespace DarkFantasyGD.EditorTools
             Check("con el Acto I cerrado la salida lleva a Act2_Grieta",
                 act2Data != null && _exit.CurrentTargetSceneName == act2Data.GrietaSceneName);
             Check("AdvanceAct2(Closed) cierra el Acto II", _session.AdvanceAct2(Act2Step.Closed));
-            Check("con ambos actos cerrados la salida vuelve a la escena de CampLoopData",
+            // Cambio intencionado: con el Acto II cerrado la salida lleva al último fuego (Act3CampRouter).
+            Act3Data act3Data = AssetDatabase.LoadAssetAtPath<Act3Data>(DevSetup.Act3DataAssetPath);
+            Check("con el Acto II cerrado la salida lleva a Act3_LastFire",
+                act3Data != null && _exit.CurrentTargetSceneName == act3Data.LastFireSceneName);
+            Check("AdvanceAct3(Closed) cierra el Acto III", _session.AdvanceAct3(Act3Step.Closed));
+            Check("con los tres actos cerrados la salida vuelve a la escena de CampLoopData",
                 _exit.CurrentTargetSceneName == _loopData.RaidSceneName && _router.TargetSceneName == _loopData.RaidSceneName);
 
             Vector2 exitPos = _exit.transform.position;

@@ -41,6 +41,18 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Levels/Act2_Revelation.unity
     guid: 70c628fb6d6a9f040ba438e225103533
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act3_LastFire.unity
+    guid: 00c6abf232327b4468c8bdcc8ba875ce
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act3_Tessa.unity
+    guid: 7c0c4684747acc24eadca5cf17bd1dc6
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act3_Boveda.unity
+    guid: b433dcf1eebf5f241b7b7e016b12b5a4
+  - enabled: 1
+    path: Assets/Scenes/Levels/Act3_Epilogue.unity
+    guid: e47f440e859788147b0b7652567b4eff
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

@@ -63,6 +63,7 @@ Todos en el namespace `DarkFantasyGD.EditorTools`.
 | Checks/Act1 | `Act1Checks.RunAct1Checks` |
 | Checks/Act1 Story | `Act1StoryChecks.RunAct1StoryChecks` |
 | Checks/Act2 | `Act2Checks.RunAct2Checks` |
+| Checks/Act3 | `Act3Checks.RunAct3Checks` |
 | Checks/Camera Follow | `CameraFollowChecks.RunCameraFollowChecks` |
 | Checks/Camp | `CampChecks.RunCampChecks` |
 | Checks/Attack | `CombatChecks.RunAttackChecks` |
@@ -78,6 +79,7 @@ Todos en el namespace `DarkFantasyGD.EditorTools`.
 | Checks/Act1 (Play Mode) | `Act1Checks.RunAct1PlaymodeChecks` (`Act1PlaymodeChecks`) |
 | Checks/Act1 Story (Play Mode) | `Act1StoryChecks.RunAct1StoryPlaymodeChecks` (`Act1StoryPlaymodeChecks`) |
 | Checks/Act2 (Play Mode) | `Act2Checks.RunAct2PlaymodeChecks` (`Act2PlaymodeChecks`) |
+| Checks/Act3 (Play Mode) | `Act3Checks.RunAct3PlaymodeChecks` (`Act3PlaymodeChecks`) |
 | Checks/Camp (Play Mode) | `CampChecks.RunCampPlaymodeChecks` (`CampPlaymodeChecks`) |
 | Checks/Parry (Play Mode) | `CombatChecks.RunParryPlaymodeChecks` (`ParryPlaymodeChecks`) |
 | Checks/Enemy (Play Mode) | `CombatChecks.RunEnemyPlaymodeChecks` (`EnemyPlaymodeChecks`) |
@@ -104,7 +106,7 @@ Cada check imprime una línea por prueba y un resumen:
 [CampChecks] Fallos (camp playmode): N      (Play Mode)
 ```
 
-Prefijos: `Act1Checks`, `Act1StoryChecks`, `Act2Checks`, `CameraFollowChecks`, `CampChecks`, `CombatChecks`, `MoralityChecks`. Los de Play Mode incluyen además un check "0 errores en consola".
+Prefijos: `Act1Checks`, `Act1StoryChecks`, `Act2Checks`, `Act3Checks`, `CameraFollowChecks`, `CampChecks`, `CombatChecks`, `MoralityChecks`. Los de Play Mode incluyen además un check "0 errores en consola".
 
 Grep recomendado sobre los logs: `error CS`, `Exception`, `NullReference`, `FAIL`, `Fallos`. Un check pasa solo si `Fallos: 0` **y** no hay `FAIL`.
 
@@ -148,7 +150,9 @@ Para cada paso traza **qué dispara la transición** y verifica que la cadena es
 
 Cadena esperada de `Act1Step`: `NotStarted -> OpeningDone -> VisionSeen -> WeightyDecided -> FlashbackDone -> Closed`. Busca saltos, pasos sin avance, escenas sin entrada en Build Settings y salidas que dependan de un campo nulo.
 
-Flujo jugable del Acto II (tras cerrar el Acto I; `Act2CampRouter` enruta la salida de Camp según `Act2Step`): Camp -> Act2_Grieta (`GrietaDecided`) -> Act2_Malen (`MalenSceneDone`) -> Camp -> Act2_Monasterio (`MonasteryDecided`) -> Act2_Revelation (`MemoryCorrected`, luego `Closed`) -> Camp (con `Act2Step.Closed` la salida vuelve a `CampLoopData.RaidSceneName`). Cadena de `Act2Step`: `NotStarted -> GrietaDecided -> MalenSceneDone -> MonasteryDecided -> MemoryCorrected -> Closed`.
+Flujo jugable del Acto II (tras cerrar el Acto I; `Act2CampRouter` enruta la salida de Camp según `Act2Step`): Camp -> Act2_Grieta (`GrietaDecided`) -> Act2_Malen (`MalenSceneDone`) -> Camp -> Act2_Monasterio (`MonasteryDecided`) -> Act2_Revelation (`MemoryCorrected`, luego `Closed`) -> Camp (con `Act2Step.Closed` la salida pasa a `Act3CampRouter`: Acto III o, si ya está cerrado, `CampLoopData.RaidSceneName`). Cadena de `Act2Step`: `NotStarted -> GrietaDecided -> MalenSceneDone -> MonasteryDecided -> MemoryCorrected -> Closed`.
+
+Flujo jugable del Acto III (tras cerrar el Acto II; `Act3CampRouter` enruta la salida de Camp según `Act3Step`): Camp -> Act3_LastFire (`KipDecided`) -> Act3_Tessa (`TessaSceneDone`) -> Act3_Boveda (`VaultWeightyDecided`, luego duelo con Malen y `MalenDecided`) -> Act3_Epilogue (`Closed`) -> Camp (con `Act3Step.Closed` la salida vuelve a `CampLoopData.RaidSceneName`; con el Acto II cerrado y el III sin empezar va a Act3_LastFire). Cadena de `Act3Step`: `NotStarted -> KipDecided -> TessaSceneDone -> VaultWeightyDecided -> MalenDecided -> Closed`.
 
 Marca como **"requiere prueba humana"** todo lo que solo se ve jugando: sensación de la cámara que sigue, legibilidad del aviso de piedad y del gesto de Kip, tiempos y ritmo, peso del parry, claridad visual de las marcas y de Malen.
 

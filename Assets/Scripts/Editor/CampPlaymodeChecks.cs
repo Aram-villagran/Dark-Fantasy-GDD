@@ -352,9 +352,10 @@ namespace DarkFantasyGD.EditorTools
 
             // El Acto I no forma parte de estas pruebas: se cierra para que ni la visión de Tessa ni el enrutado
             // hacia Act1_Raid interfieran con el bucle de la Tarea 2.
-            // El Acto II tampoco: cerrado, la salida vuelve a TestLighting.
+            // El Acto II y el III tampoco: cerrados, la salida vuelve a TestLighting.
             _session.AdvanceAct1(Act1Step.Closed);
             _session.AdvanceAct2(Act2Step.Closed);
+            _session.AdvanceAct3(Act3Step.Closed);
 
             yield return CaseOpening();
             yield return CaseKipFollows();
@@ -376,6 +377,7 @@ namespace DarkFantasyGD.EditorTools
             _session.ResetForTest();
             _session.AdvanceAct1(Act1Step.Closed);
             _session.AdvanceAct2(Act2Step.Closed);
+            _session.AdvanceAct3(Act3Step.Closed);
         }
 
         // a) Sesión nueva: March tendido en el refugio y Kip en su sitio; se levanta tras la duración.

@@ -1,0 +1,128 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 119b0faa7aa61d540ad77ae3eeec6f10, type: 3}
+  m_Name: DefaultAct3
+  m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Story.Act3Data
+  lastFireSceneName: Act3_LastFire
+  tessaSceneName: Act3_Tessa
+  vaultSceneName: Act3_Boveda
+  epilogueSceneName: Act3_Epilogue
+  assumeAct2ClosedOnDirectOpen: 1
+  toldReactionByLevel: 0300000002000000010000000100000001000000i
+  discoveredReactionByLevel: 0300000002000000020000000100000001000000i
+  tellMoralityDelta: 0
+  tellRadius: 1.6
+  silentCommitRadius: 2.2
+  tellPrompt: "INTERACTUAR: cont\xE1rselo a Kip"
+  tellLines:
+  - "Tessa no muri\xF3 por la fiebre."
+  - "Yo firm\xE9. Yo la dej\xE9 all\xED."
+  lineDuration: 2.6
+  kipStaysLine: "\u2026Sigo aqu\xED."
+  kipLeavesLine: No puedo mirarte.
+  kipAvengesLine: Ella confiaba en ti.
+  discoveryLine: "\xBFTodav\xEDa no se lo has contado? T\xFA firmaste su nombre."
+  kipWalkSpeed: 3
+  kipTrapDamage: 12
+  tessaBeatLines:
+  - Han brotado dos hojas junto al muro. Hoy no he tosido al verlas.
+  - "El pa\xF1uelo vuelve manchado de luz. Lo guardo antes de que March lo vea."
+  - 'March duerme. Me cubro los brazos: las marcas ya no se esconden solas.'
+  tessaMarksByBeat:
+  - 0.35
+  - 0.65
+  - 0.95
+  tessaSpeedByBeat:
+  - 1
+  - 0.75
+  - 0.5
+  tessaBeatRadius: 1.2
+  tessaLightColor: {r: 1, g: 0.93, b: 0.8, a: 1}
+  tessaLightIntensity: 1
+  tessaEndDelay: 2.5
+  vaultLightColor: {r: 0.55, g: 0.62, b: 0.8, a: 1}
+  vaultLightIntensity: 0.55
+  weightyNames:
+  - "El Custodio de la B\xF3veda"
+  - La Hermana de Ceniza
+  weightySpawnDelay: 1
+  weightyNameDuration: 2.5
+  malenName: Malen
+  discoveryReactionDelay: 1.5
+  malenFinalPhaseFraction: 0.3
+  malenComboLength: 3
+  malenComboGap: 0.25
+  malenDashTriggerDistance: 4
+  malenDashSpeed: 12
+  malenDashDuration: 0.18
+  malenDashCooldown: 2.5
+  malenGuardChance: 0.35
+  malenGuardDuration: 0.6
+  malenFinalTelegraphMultiplier: 1.6
+  malenFinalTint: {r: 1, g: 0.82, b: 0.82, a: 1}
+  decisionLineDuration: 3
+  toEpilogueDelay: 2.5
+  endings:
+  - band: 0
+    outcome: 2
+    malenLine: 
+    fire: 0
+    sprouts: 1
+    whiteAsh: 0
+    malenInEpilogue: 1
+    endCardText: Fin
+  - band: 0
+    outcome: 1
+    malenLine: "Gracias\u2026 por no dejarme as\xED."
+    fire: 0
+    sprouts: 0
+    whiteAsh: 0
+    malenInEpilogue: 0
+    endCardText: Fin
+  - band: 1
+    outcome: 1
+    malenLine: 
+    fire: 1
+    sprouts: 0
+    whiteAsh: 0
+    malenInEpilogue: 0
+    endCardText: Fin
+  - band: 1
+    outcome: 2
+    malenLine: 
+    fire: 1
+    sprouts: 0
+    whiteAsh: 0
+    malenInEpilogue: 1
+    endCardText: Fin
+  - band: 2
+    outcome: 1
+    malenLine: 
+    fire: 2
+    sprouts: 0
+    whiteAsh: 1
+    malenInEpilogue: 0
+    endCardText: Fin
+  - band: 2
+    outcome: 2
+    malenLine: "D\xE9jame morir, March."
+    fire: 2
+    sprouts: 0
+    whiteAsh: 1
+    malenInEpilogue: 1
+    endCardText: Fin
+  epilogueHoldSeconds: 4
+  endCardDuration: 3
+  fireReachRadius: 1.5
+  fireLightWarmIntensity: 1.2
+  fireLightAustereIntensity: 0.7
+  fireLightDeadIntensity: 0.2

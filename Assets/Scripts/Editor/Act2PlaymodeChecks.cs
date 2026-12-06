@@ -762,7 +762,12 @@ namespace DarkFantasyGD.EditorTools
             _session.AdvanceAct2(Act2Step.MemoryCorrected);
             Check("router: MemoryCorrected → Act2_Monasterio", exit.CurrentTargetSceneName == _data.MonasterySceneName);
             _session.AdvanceAct2(Act2Step.Closed);
-            Check("router: Closed → override limpio (vuelve a la escena de CampLoopData)",
+            // Cambio intencionado: con el Acto II cerrado y el III sin empezar la salida lleva a Act3_LastFire.
+            Act3Data act3Data = AssetDatabase.LoadAssetAtPath<Act3Data>(DevSetup.Act3DataAssetPath);
+            Check("router: Closed con el Acto III sin empezar → Act3_LastFire",
+                act3Data != null && exit.CurrentTargetSceneName == act3Data.LastFireSceneName);
+            _session.AdvanceAct3(Act3Step.Closed);
+            Check("router: Closed (Actos II y III) → override limpio (vuelve a la escena de CampLoopData)",
                 exit.CurrentTargetSceneName == _loopData.RaidSceneName);
 
             // Con el Acto I sin cerrar manda el Acto I: el router del Acto II no toca nada.
