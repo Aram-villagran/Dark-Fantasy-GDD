@@ -506,6 +506,9 @@ Camp -> Act3_LastFire (contar a Kip o callar; `KipDecided`; la salida del cráte
 - **Arranque**: `Act1OpeningDirector.Start` salta a Camp (sin reproducir ni marcar la llegada de apertura) si `LoadOutcome == Corrupt`, o `Loaded` con `Act1Step >= Act1Data.SkipOpeningFromStep` (campo nuevo, por defecto `OpeningDone`). En Corrupt llama a `MarkStarted` (estado limpio).
 - **Editor**: `DevSetupSave` (`DarkFantasyGD/Setup Save & Inventory`, `DevSetup.SetupSaveAndInventory`, idempotente: 12 cambios la primera vez, 0 la segunda), menús `DarkFantasyGD/Save/Borrar guardado` y `Abrir carpeta del guardado`. Checks `SaveChecks` (`Checks/Save`) y `SavePlaymodeChecks` (`Checks/Save (Play Mode)`).
 
+### Corrección T-001 (progreso supuesto)
+- Los guardias de depuración (`Act2EntryGuard`, `Act3EntryGuard`) llaman a `RunSession.MarkProgressAssumed()` solo cuando de verdad suponen progreso (antes de avanzar los pasos). Mientras la marca esté puesta (`PersistenceDisabled`), `Persist()` no escribe a disco en todo ese Play. La marca se limpia en `ResetState` (nueva época de Play). Checks nuevos en `SaveChecks` (`progreso supuesto: ...`).
+
 ### Decisiones
 - `SaveService` vive en `Save` aunque `RunSession` está en `Core`: no hay `asmdef`, todo es un solo ensamblado, así que la dependencia circular entre namespaces es inocua. `SaveService` valida los enums de Core con `Enum.IsDefined`.
 - La moral se guarda como int sin clamp; si hiciera falta, `PlayerMorality`/`MoralityMeter.SetValue` ya la acota al leerla.

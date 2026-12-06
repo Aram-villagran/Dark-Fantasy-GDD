@@ -208,8 +208,8 @@ namespace DarkFantasyGD.EditorTools
             yield return null;
             yield return null;
 
-            GameHud hud = UnityEngine.Object.FindFirstObjectByType<GameHud>();
-            PlayerController march = UnityEngine.Object.FindFirstObjectByType<PlayerController>();
+            GameHud hud = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+            PlayerController march = UnityEngine.Object.FindAnyObjectByType<PlayerController>();
             Check("HUD y March presentes en Act1_Raid", hud != null && march != null);
             if (hud == null || march == null)
             {
@@ -261,7 +261,7 @@ namespace DarkFantasyGD.EditorTools
             Check("chatarra: aparece el alijo", scrapText.Contains(string.Format(config.ScrapStashFormat, session.CampStash)));
 
             // Aviso de piedad.
-            MercyHint hint = UnityEngine.Object.FindFirstObjectByType<MercyHint>();
+            MercyHint hint = UnityEngine.Object.FindAnyObjectByType<MercyHint>();
             MercyPromptView mercyView = hud.MercyView;
             Check("aviso de piedad: MercyHint presente y oculto al empezar", hint != null && !hint.Visible && mercyView.DisplayedText.Length == 0);
             if (hint != null)

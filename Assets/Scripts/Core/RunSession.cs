@@ -48,6 +48,7 @@ namespace DarkFantasyGD.Core
         [NonSerialized] private Act1WeightyOutcome _firstWeightyOutcome;
         [NonSerialized] private int _raidsBegun;
         [NonSerialized] private bool _pendingOpeningArrival;
+        [NonSerialized] private bool _progressAssumed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void AdvanceEpoch()
@@ -76,6 +77,22 @@ namespace DarkFantasyGD.Core
 
         public ScrapCatalog Catalog => catalog;
         public SaveConfig SaveConfig => saveConfig;
+
+        /// <summary>
+        /// True si en este Play se ha supuesto progreso que no está en la partida (atajos de depuración de los guardias
+        /// de entrada). Mientras sea true la sesión no escribe a disco. Se limpia al empezar un Play nuevo.
+        /// </summary>
+        public bool PersistenceDisabled { get { Sync(); return _progressAssumed; } }
+
+        /// <summary>
+        /// Marca el Play actual como "progreso supuesto": desde aquí no se escribe a disco hasta el siguiente Play.
+        /// Llamar ANTES de avanzar los pasos supuestos, y solo cuando de verdad se suponen.
+        /// </summary>
+        public void MarkProgressAssumed()
+        {
+            Sync();
+            _progressAssumed = true;
+        }
 
         /// <summary>Resultado de la carga del guardado en este Play (NotAttempted tras ResetForTest).</summary>
         public SaveLoadOutcome LoadOutcome { get { Sync(); return _loadOutcome; } }
@@ -445,6 +462,7 @@ namespace DarkFantasyGD.Core
         /// <summary>Autoguardado: escribe tras cada cambio persistente salvo supresión (el archivo es pequeño).</summary>
         private void Persist()
         {
+            if (_progressAssumed) return;
             if (SaveService.IsSuppressed(saveConfig)) return;
             SaveService.Save(saveConfig, BuildSnapshot());
         }
@@ -478,6 +496,7 @@ namespace DarkFantasyGD.Core
 
         private void ResetState()
         {
+            _progressAssumed = false;
             _hasMorality = false;
             _morality = 0;
             _raidBag.Clear();

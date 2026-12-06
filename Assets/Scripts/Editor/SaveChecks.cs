@@ -37,6 +37,7 @@ namespace DarkFantasyGD.EditorTools
                 CheckDiskRoundTrip();
                 CheckCorruptFiles();
                 CheckSuppression();
+                CheckProgressAssumed();
             }
             catch (Exception exception)
             {
@@ -412,6 +413,65 @@ namespace DarkFantasyGD.EditorTools
             Check("ClearTestOverride restaura el comportamiento", SaveService.IsSuppressed(config)
                 && SaveService.GetPath(config) == Path.Combine(Application.persistentDataPath, config.FileName));
             Object.DestroyImmediate(config);
+        }
+
+        // ------------------------------------------------------------------ Progreso supuesto (T-001)
+
+        private static void CheckProgressAssumed()
+        {
+            SaveConfig config = NewConfig();
+            RunSession marked = null;
+            RunSession unmarked = null;
+            try
+            {
+                // (a) Con la marca puesta no se crea ni se modifica el archivo.
+                string pathA = TempFile("assumed_a.json");
+                SaveService.SetTestOverride(pathA, false);
+                marked = NewSession(config);
+                marked.MarkProgressAssumed();
+                marked.AdvanceAct1(Act1Step.Closed);
+                marked.BeginRaid();
+                marked.AddRaidScrap("scrap_iron", 2);
+                Check("progreso supuesto: con la marca no se crea el archivo", marked.PersistenceDisabled && !File.Exists(pathA));
+
+                string pathA2 = TempFile("assumed_a2.json");
+                SaveService.ClearTestOverride();
+                SaveService.SetTestOverride(pathA2, false);
+                File.WriteAllText(pathA2, "contenido previo");
+                marked.AdvanceAct2(Act2Step.GrietaDecided);
+                Check("progreso supuesto: con la marca no se modifica un archivo existente", File.ReadAllText(pathA2) == "contenido previo");
+
+                // (b) Sin la marca sí se escribe.
+                string pathB = TempFile("assumed_b.json");
+                SaveService.ClearTestOverride();
+                SaveService.SetTestOverride(pathB, false);
+                unmarked = NewSession(config);
+                unmarked.AdvanceAct1(Act1Step.Closed);
+                Check("progreso supuesto: sin la marca se escribe", !unmarked.PersistenceDisabled && File.Exists(pathB));
+
+                // (c) La marca se limpia al cambiar de época (misma ruta que Sync al empezar un Play nuevo).
+                System.Reflection.MethodInfo advance = typeof(RunSession).GetMethod(
+                    "AdvanceEpoch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                bool hasHook = advance != null;
+                Check("progreso supuesto: existe el avance de época (reflexión)", hasHook);
+                if (hasHook)
+                {
+                    string pathC = TempFile("assumed_c.json");
+                    SaveService.ClearTestOverride();
+                    SaveService.SetTestOverride(pathC, false);
+                    advance.Invoke(null, null);
+                    Check("progreso supuesto: la marca se limpia al cambiar de época", !marked.PersistenceDisabled);
+                    marked.StoreMorality(1);
+                    Check("progreso supuesto: tras limpiar la marca vuelve a escribir", File.Exists(pathC));
+                }
+            }
+            finally
+            {
+                SaveService.ClearTestOverride();
+                if (marked != null) Object.DestroyImmediate(marked);
+                if (unmarked != null) Object.DestroyImmediate(unmarked);
+                Object.DestroyImmediate(config);
+            }
         }
 
         private static void Check(string name, bool passed)
