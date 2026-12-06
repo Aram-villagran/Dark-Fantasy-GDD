@@ -12,3 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e4e8e3135e08e8e44ac4795e67d68820, type: 3}
   m_Name: RunSession
   m_EditorClassIdentifier: Assembly-CSharp::DarkFantasyGD.Core.RunSession
+  catalog: {fileID: 11400000, guid: 4c95d87b6eb9ac540ba1f641fced64ea, type: 2}
+  saveConfig: {fileID: 11400000, guid: a502660630240784ab785e71591ececb, type: 2}

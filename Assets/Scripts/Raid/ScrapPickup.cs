@@ -1,11 +1,12 @@
 using System;
 using DarkFantasyGD.Core;
+using DarkFantasyGD.Inventory;
 using UnityEngine;
 
 namespace DarkFantasyGD.Raid
 {
     /// <summary>
-    /// Chatarra recogible (placeholder de "lo ganado" en la incursión, no es inventario).
+    /// Chatarra recogible (lo ganado en la incursión; se suma a la bolsa de la sesión por tipo).
     /// Se recoge cuando entra un collider cuyo padre tiene ScrapCollector, o por llamada directa a TryCollect.
     /// </summary>
     [RequireComponent(typeof(Collider2D))]
@@ -13,9 +14,12 @@ namespace DarkFantasyGD.Raid
     public sealed class ScrapPickup : MonoBehaviour
     {
         [SerializeField, Min(1)] private int amount = 1;
+        [Tooltip("Opcional: tipo de chatarra. Vacío = tipo por defecto del catálogo de la sesión.")]
+        [SerializeField] private ScrapType scrapType;
         [SerializeField] private RunSession session;
 
         public int Amount => amount;
+        public ScrapType ScrapType => scrapType;
         public bool IsAvailable => gameObject.activeSelf && !_collected;
         public Vector2 Position => transform.position;
 
@@ -45,7 +49,7 @@ namespace DarkFantasyGD.Raid
             _collected = true;
             if (session != null)
             {
-                session.AddRaidScrap(amount);
+                session.AddRaidScrap(scrapType != null ? scrapType.Id : null, amount);
             }
 
             Collected?.Invoke(amount);

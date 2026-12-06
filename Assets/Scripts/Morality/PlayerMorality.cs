@@ -89,6 +89,15 @@ namespace DarkFantasyGD.Morality
 
         private void OnMeterValueChanged(int previous, int current) => ValueChanged?.Invoke(previous, current);
         private void OnMeterLevelChanged(MoralLevel previous, MoralLevel current) => LevelChanged?.Invoke(previous, current);
-        private void OnMeterDecisionApplied(MercyDecision decision, EnemyWeight weight, int delta) => DecisionApplied?.Invoke(decision, weight, delta);
+        private void OnMeterDecisionApplied(MercyDecision decision, EnemyWeight weight, int delta)
+        {
+            // Contadores persistentes de decisiones con peso (se guardan con la partida).
+            if (session != null && weight == EnemyWeight.Weighty)
+            {
+                session.RecordWeightyDecision(decision == MercyDecision.Spare);
+            }
+
+            DecisionApplied?.Invoke(decision, weight, delta);
+        }
     }
 }

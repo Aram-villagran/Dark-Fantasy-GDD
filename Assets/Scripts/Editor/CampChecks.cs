@@ -199,7 +199,7 @@ namespace DarkFantasyGD.EditorTools
             }
 
             Check("Camp sin enemigos", Find<TrainingAttacker>(scene) == null);
-            Check("Camp con depuración de moral", Find<MoralityDebugPanel>(scene) != null);
+            Check("Camp sin panel de depuración de moral (la moral se ve en el HUD)", Find<MoralityDebugPanel>(scene) == null);
         }
 
         private static void CheckRaidScene()

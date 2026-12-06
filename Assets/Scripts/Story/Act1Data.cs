@@ -15,6 +15,8 @@ namespace DarkFantasyGD.Story
         [SerializeField] private string raidSceneName = "Act1_Raid";
         [SerializeField] private string flashbackSceneName = "Act1_Flashback";
         [SerializeField] private string closingSceneName = "Act1_Closing";
+        [Tooltip("Con un guardado cargado cuyo Acto I ya llegó a este paso, se salta la apertura y se entra directo en Camp.")]
+        [SerializeField] private Act1Step skipOpeningFromStep = Act1Step.OpeningDone;
 
         [Header("Kip jugable (apertura)")]
         [Tooltip("PROPUESTA: velocidad de Kip. Kip no tiene dash (el dash viene del Resplandor).")]
@@ -169,6 +171,7 @@ namespace DarkFantasyGD.Story
         public string RaidSceneName => raidSceneName;
         public string FlashbackSceneName => flashbackSceneName;
         public string ClosingSceneName => closingSceneName;
+        public Act1Step SkipOpeningFromStep => skipOpeningFromStep;
 
         public float KipMoveSpeed => kipMoveSpeed;
         public float KipAcceleration => kipAcceleration;

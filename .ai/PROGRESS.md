@@ -494,3 +494,40 @@ Camp -> Act3_LastFire (contar a Kip o callar; `KipDecided`; la salida del cráte
 
 ### Ajuste de runtime durante la verificación
 - `Act3CampRouter.Apply`: con `Act3Step.Closed` ahora llama a `exit.ClearSceneOverride()` (antes no hacía nada y, con Camp ya cargado, el override anterior quedaba puesto). En el juego real no se notaba porque Camp se recarga al volver del epílogo.
+
+## Tarea 8 — Encargo A (guardado e inventario) (2026-12-05, sin commitear)
+
+### Qué se hizo
+- **Inventario** (`DarkFantasyGD.Inventory`): `ScrapType` (id estable, nombre, color), `ScrapCatalog` (tipos + tipo por defecto, `Find(id)`), `ScrapStack` y `ScrapInventory` (Add, TryRemove, Count, Total, Entries de solo lectura, Clear, MoveAllTo y `LoseFraction`, que pierde exactamente `min(total, CeilToInt(total*fraccion))` repartido proporcionalmente entre tipos y con el resto de uno en uno a los tipos con más cantidad). Assets en `Assets/Data/Inventory`: `ScrapCatalog`, `ScrapIron` (por defecto), `ScrapCopper`, `ScrapGear`. `ScrapPickup` gana `scrapType` opcional (null = tipo por defecto).
+- **RunSession**: bolsa de incursión y alijo son dos `ScrapInventory`; `RaidScrap`/`CampStash`/`ScrapChanged(int,int)`/`AddRaidScrap(int)` se mantienen (totales). Nuevos: `AddRaidScrap(string,int)`, `RaidScrapEntries`/`CampStashEntries`/`RaidScrapOf`/`CampStashOf`, `WeightyExecuted`/`WeightySpared` + `RecordWeightyDecision(bool spared)` (lo llama `PlayerMorality` con `EnemyWeight.Weighty`), `CaptureSnapshot`/`ApplySnapshot`, `LoadOutcome`, `ReloadFromDiskForTest`, campos serializados `catalog` y `saveConfig`.
+- **Guardado** (`DarkFantasyGD.Save`, `Assets/Scripts/Save`): `SaveData`, `SaveConfig` (`Assets/Data/Save/SaveConfig.asset`), `SaveLoadOutcome`, `SaveService` estático (JsonUtility, escritura atómica `.tmp` + `File.Replace`/`Move`, validación, cuarentena de corruptos a `<archivo>.corrupt`, nunca lanza). Archivo: `Application.persistentDataPath/darkfantasy_save.json`.
+- **Carga y autoguardado**: `Sync()` carga de disco al primer acceso de cada Play (época nueva) tras `ResetState`; `ApplySnapshot` fija `_epoch = s_epoch`, así que el siguiente `Sync` no lo borra. Cada cambio persistente (Advance*, Record*, StoreMorality, MarkStarted, BeginRaid, AddRaidScrap, EndRaidAlive/ByDeath) escribe a disco. No se registró hook `Application.quitting`: al escribir en cada cambio no hace falta y evitaría un estático con referencia a la sesión. Una incursión a medias al cargar pasa su chatarra al alijo y queda `raidActive=false`. `PendingRescue` y `PendingOpeningArrival` nunca se guardan.
+- **Supresión**: `SaveService.IsSuppressed` es true sin config/desactivada, con `SessionState "DarkFantasyGD.PlayModeStartScene.Suspended"` (checks de Play Mode) y, en el editor, fuera de Play Mode. `SetTestOverride(ruta, suprimido)`/`ClearTestOverride()` redirigen para pruebas; los checks nunca tocan el guardado real.
+- **Arranque**: `Act1OpeningDirector.Start` salta a Camp (sin reproducir ni marcar la llegada de apertura) si `LoadOutcome == Corrupt`, o `Loaded` con `Act1Step >= Act1Data.SkipOpeningFromStep` (campo nuevo, por defecto `OpeningDone`). En Corrupt llama a `MarkStarted` (estado limpio).
+- **Editor**: `DevSetupSave` (`DarkFantasyGD/Setup Save & Inventory`, `DevSetup.SetupSaveAndInventory`, idempotente: 12 cambios la primera vez, 0 la segunda), menús `DarkFantasyGD/Save/Borrar guardado` y `Abrir carpeta del guardado`. Checks `SaveChecks` (`Checks/Save`) y `SavePlaymodeChecks` (`Checks/Save (Play Mode)`).
+
+### Decisiones
+- `SaveService` vive en `Save` aunque `RunSession` está en `Core`: no hay `asmdef`, todo es un solo ensamblado, así que la dependencia circular entre namespaces es inocua. `SaveService` valida los enums de Core con `Enum.IsDefined`.
+- La moral se guarda como int sin clamp; si hiciera falta, `PlayerMorality`/`MoralityMeter.SetValue` ya la acota al leerla.
+
+### Pendiente
+- El HUD de chatarra por tipos (usa `ScrapType.Color`/`DisplayName`) es del encargo B.
+- No hay UI de "continuar/nueva partida": borrar el guardado es solo por menú de editor.
+
+## Tarea 8 — Encargo B (HUD) (2026-12-05, sin commitear)
+
+### Qué se hizo
+- **Runtime** (`DarkFantasyGD.UI`, `Assets/Scripts/UI`): `HudConfig` (ScriptableObject en `Assets/Data/UI/HudConfig.asset`: resolución de referencia y match del CanvasScaler, orden del Canvas, márgenes, barra de vida con colores y umbral de vida baja, nombres y colores de los 5 niveles morales, marcas, formatos de chatarra «Bolsa»/«Alijo», color/tamaño/posición del aviso de piedad y un flag de visibilidad por panel), `GameHud` (raíz del Canvas Overlay; aplica Canvas/CanvasScaler desde el config y vincula las vistas en `Start`), `HealthBarView` (fondo + relleno recortado por anclas, etiqueta «cur/max», color de vida baja; usa `Health.Changed`), `MoralityView` (solo nombre del nivel + 5 marcas, la actual con el color del nivel; usa `LevelChanged`; se oculta sin `PlayerMorality`), `ScrapView` (bolsa si hay incursión activa o contenido, alijo siempre, desglose por tipo con nombre y color del `ScrapType`; usa `ScrapChanged`), `MercyPromptView` (pinta el estado de los `MercyHint`) y `HudFont` (interna; fuente integrada `LegacyRuntime.ttf`, sin TMP). Sin EventSystem ni GraphicRaycaster; todos los gráficos con `raycastTarget` desactivado.
+- **MercyHint**: se le quitó el `OnGUI` y expone `Visible`, `Alpha` y `Text` (además de `IsActive`/`CurrentAlpha`/`ShownCount`). La lógica de cuándo aparece y el límite `MercyHintMaxShows` no cambian. Texto, opacidad máxima y fundidos siguen en `Act1Data`; color, tamaño de fuente y posición vertical del aviso pasan a `HudConfig` (los campos `mercyHintColor/FontSize/ScreenY` de `Act1Data` quedan sin uso de render; se dejaron para no tocar el asset).
+- **Editor**: `DevSetupHud` (`DarkFantasyGD/Setup HUD`, `DevSetup.SetupHud`, idempotente: 764 cambios la primera vez, 0 la segunda) crea `HudConfig` y el objeto `HUD` en 12 escenas. `HudChecks` (`Checks/HUD`) y `HudPlaymodeChecks` (`Checks/HUD (Play Mode)`).
+- **Escenas con HUD**: Camp, Act1_Raid, Act1_Flashback, Act1_Closing, Act2_Grieta, Act2_Malen, Act2_Monasterio, Act2_Revelation, Act3_LastFire, Act3_Tessa, Act3_Boveda, Act3_Epilogue. Sin HUD: Act1_Opening (Kip) y TestLighting (escena de pruebas: conserva sus barras en el mundo, `MoralityDebugPanel`, `RaidDirector` con contador OnGUI, `MercyPromptPlaceholder` y `TestSceneRestarter`). Moral oculta donde no hay `PlayerMorality`; chatarra solo donde hay `ScrapCollector`; en Act3_Boveda el HUD escucha los 3 `MercyHint`.
+- **Retirado**: `HealthBarPlaceholder` del jugador en las escenas con HUD (las de enemigos se quedan); `MoralityDebugPanel` de Camp. `DevSetupCamp` ya no lo añade, `DevSetupAct1Story.EnsureStoryMarch` ya no añade la barra del jugador y `CampChecks` exige que NO esté en Camp.
+- **OnGUI en escenas jugables**: `HudChecks` verifica por reflexión que solo quedan `ClosingSubtitle`, `CampArrival`, `Act1OpeningDirector` (escena sin HUD), `Act3LastFireDirector` y `ScreenFadePlaceholder`.
+
+### Decisiones
+- Las vistas aplican posición, tamaño, colores y fuentes en runtime desde `HudConfig`, así que editar el asset surte efecto sin volver a ejecutar el setup; el setup solo crea la jerarquía y las referencias. En el editor (fuera de Play) los RectTransform de las vistas tienen el tamaño por defecto.
+- `MercyHint` no se renombra ni se mueve: los checks existentes lo siguen encontrando.
+
+### Pendiente de prueba humana
+- Aspecto real del HUD en Game View (tamaños, colores, legibilidad sobre el fondo) y solape con el fundido/textos narrativos.
+- Decidir si TestLighting debe tener HUD o quedarse como banco de pruebas.

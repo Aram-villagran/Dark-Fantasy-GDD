@@ -291,7 +291,7 @@ namespace DarkFantasyGD.EditorTools
             }
 
             Health health = EnsureHealthComponent(march.gameObject, playerHealthData, ref changes);
-            EnsureHealthBar(march.gameObject, health, new Color(0.25f, 0.8f, 0.3f), ref changes);
+            // Sin barra de vida en el mundo para March: su vida la pinta el HUD uGUI ("Setup HUD").
             AssignReference(march, "health", health, ref changes);
 
             PlayerMorality morality = march.GetComponent<PlayerMorality>();

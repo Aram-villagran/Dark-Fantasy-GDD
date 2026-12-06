@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using DarkFantasyGD.Core;
+using DarkFantasyGD.Save;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -71,12 +72,32 @@ namespace DarkFantasyGD.Story
 
         private void Start()
         {
+            // Con un guardado de otra partida ya avanzada (o uno corrupto) no se repite la apertura: directo a Camp.
+            if (ShouldSkipToCamp())
+            {
+                session.MarkStarted();
+                enabled = false;
+                SceneManager.LoadScene(loopData.CampSceneName);
+                return;
+            }
+
             session.MarkStarted();
             if (fade != null)
             {
                 fade.SetAlpha(1f);
                 fade.FadeIn(loopData.FadeDuration);
             }
+        }
+
+        private bool ShouldSkipToCamp()
+        {
+            SaveLoadOutcome outcome = session.LoadOutcome;
+            if (outcome == SaveLoadOutcome.Corrupt)
+            {
+                return true;
+            }
+
+            return outcome == SaveLoadOutcome.Loaded && (int)session.Act1Step >= (int)data.SkipOpeningFromStep;
         }
 
         private void Update()

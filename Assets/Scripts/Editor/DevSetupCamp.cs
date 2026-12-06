@@ -41,7 +41,6 @@ namespace DarkFantasyGD.EditorTools
         public const string CampArrivalName = "Camp_Arrival";
         public const string CampFadeName = "Camp_Fade";
         public const string CampRaidExitName = "Camp_RaidExit";
-        public const string CampDebugName = "Camp_Debug";
         public const string KipName = "Kip";
         public const string RaidDirectorName = "Raid_Director";
         public const string RaidDeathLoopName = "Raid_DeathLoop";
@@ -236,15 +235,7 @@ namespace DarkFantasyGD.EditorTools
             AssignReference(campfire, "playerMorality", morality, ref changes);
             AssignReference(campfire, "ambientLight", ambient, ref changes);
 
-            // Depuración de moral (teclas 1 a 5).
-            MoralityDebugPanel panel = FindComponent<MoralityDebugPanel>(scene);
-            if (panel == null)
-            {
-                panel = new GameObject(CampDebugName).AddComponent<MoralityDebugPanel>();
-                changes++;
-            }
-
-            AssignReference(panel, "morality", morality, ref changes);
+            // El panel de depuración de moral ya no vive en Camp (solo en TestLighting); lo retira "Setup HUD".
 
             EnsureCameraFollow(scene, CampScenePath, ref changes);
 
