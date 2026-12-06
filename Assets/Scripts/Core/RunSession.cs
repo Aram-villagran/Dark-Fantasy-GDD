@@ -1,12 +1,16 @@
 using System;
+using System.Collections.Generic;
+using DarkFantasyGD.Inventory;
+using DarkFantasyGD.Save;
 using UnityEngine;
 
 namespace DarkFantasyGD.Core
 {
     /// <summary>
-    /// Estado de sesión en runtime (sin guardado permanente): moral, botín de la incursión y rescate pendiente.
+    /// Estado de la partida en runtime: moral, botín de la incursión, alijo, pasos de actos y decisiones. Se guarda en
+    /// disco con <see cref="SaveService"/> tras cada cambio persistente y se carga al primer acceso de cada Play.
     /// Es un ScriptableObject referenciado por [SerializeField] desde las escenas que lo necesitan; todo su
-    /// estado es [NonSerialized], así que nunca ensucia el asset.
+    /// estado es [NonSerialized], así que nunca ensucia el asset (solo se serializan el catálogo y la configuración).
     /// </summary>
     [CreateAssetMenu(fileName = "RunSession", menuName = "DarkFantasyGD/Core/Run Session")]
     public sealed class RunSession : ScriptableObject
@@ -14,15 +18,22 @@ namespace DarkFantasyGD.Core
         // ÚNICO estado estático de gameplay permitido. Justificación: un ScriptableObject vive mientras dure
         // el editor (y con "Domain Reload" desactivado también entre Plays), por lo que su estado [NonSerialized]
         // sobreviviría de un Play al siguiente. Este contador sube en cada arranque de Play
-        // (SubsystemRegistration) y cada acceso compara su época guardada con la actual: si difiere, reinicia.
-        // No guarda datos de juego, solo identifica "qué Play es este".
+        // (SubsystemRegistration) y cada acceso compara su época guardada con la actual: si difiere, reinicia
+        // y carga del disco. No guarda datos de juego, solo identifica "qué Play es este".
         private static int s_epoch;
+
+        [Header("Guardado e inventario")]
+        [SerializeField] private ScrapCatalog catalog;
+        [SerializeField] private SaveConfig saveConfig;
 
         [NonSerialized] private int _epoch = -1;
         [NonSerialized] private bool _hasMorality;
         [NonSerialized] private int _morality;
-        [NonSerialized] private int _raidScrap;
-        [NonSerialized] private int _campStash;
+        [NonSerialized] private readonly ScrapInventory _raidBag = new ScrapInventory();
+        [NonSerialized] private readonly ScrapInventory _stash = new ScrapInventory();
+        [NonSerialized] private int _weightyExecuted;
+        [NonSerialized] private int _weightySpared;
+        [NonSerialized] private SaveLoadOutcome _loadOutcome;
         [NonSerialized] private bool _raidActive;
         [NonSerialized] private bool _pendingRescue;
         [NonSerialized] private bool _hasStarted;
@@ -37,6 +48,7 @@ namespace DarkFantasyGD.Core
         [NonSerialized] private Act1WeightyOutcome _firstWeightyOutcome;
         [NonSerialized] private int _raidsBegun;
         [NonSerialized] private bool _pendingOpeningArrival;
+        [NonSerialized] private bool _progressAssumed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void AdvanceEpoch()
@@ -44,15 +56,60 @@ namespace DarkFantasyGD.Core
             s_epoch++;
         }
 
-        /// <summary>(chatarra de la incursión, chatarra en el campamento).</summary>
+        /// <summary>(chatarra de la incursión, chatarra en el campamento), en totales.</summary>
         public event Action<int, int> ScrapChanged;
 
         /// <summary>True si ya se ha entrado en alguna escena durante esta sesión (false = sesión nueva).</summary>
         public bool HasStarted { get { Sync(); return _hasStarted; } }
 
         public bool RaidActive { get { Sync(); return _raidActive; } }
-        public int RaidScrap { get { Sync(); return _raidScrap; } }
-        public int CampStash { get { Sync(); return _campStash; } }
+        public int RaidScrap { get { Sync(); return _raidBag.Total; } }
+        public int CampStash { get { Sync(); return _stash.Total; } }
+
+        /// <summary>Pilas de la bolsa de la incursión (solo lectura).</summary>
+        public IReadOnlyList<ScrapStack> RaidScrapEntries { get { Sync(); return _raidBag.Entries; } }
+
+        /// <summary>Pilas del alijo del campamento (solo lectura).</summary>
+        public IReadOnlyList<ScrapStack> CampStashEntries { get { Sync(); return _stash.Entries; } }
+
+        public int RaidScrapOf(string typeId) { Sync(); return _raidBag.Count(typeId); }
+        public int CampStashOf(string typeId) { Sync(); return _stash.Count(typeId); }
+
+        public ScrapCatalog Catalog => catalog;
+        public SaveConfig SaveConfig => saveConfig;
+
+        /// <summary>
+        /// True si en este Play se ha supuesto progreso que no está en la partida (atajos de depuración de los guardias
+        /// de entrada). Mientras sea true la sesión no escribe a disco. Se limpia al empezar un Play nuevo.
+        /// </summary>
+        public bool PersistenceDisabled { get { Sync(); return _progressAssumed; } }
+
+        /// <summary>
+        /// Marca el Play actual como "progreso supuesto": desde aquí no se escribe a disco hasta el siguiente Play.
+        /// Llamar ANTES de avanzar los pasos supuestos, y solo cuando de verdad se suponen.
+        /// </summary>
+        public void MarkProgressAssumed()
+        {
+            Sync();
+            _progressAssumed = true;
+        }
+
+        /// <summary>Resultado de la carga del guardado en este Play (NotAttempted tras ResetForTest).</summary>
+        public SaveLoadOutcome LoadOutcome { get { Sync(); return _loadOutcome; } }
+
+        /// <summary>Decisiones con peso en las que March remató (acumulado de la partida).</summary>
+        public int WeightyExecuted { get { Sync(); return _weightyExecuted; } }
+
+        /// <summary>Decisiones con peso en las que March perdonó (acumulado de la partida).</summary>
+        public int WeightySpared { get { Sync(); return _weightySpared; } }
+
+        /// <summary>Registra una decisión con peso (rematar o perdonar) y la guarda.</summary>
+        public void RecordWeightyDecision(bool spared)
+        {
+            Sync();
+            if (spared) _weightySpared++; else _weightyExecuted++;
+            Persist();
+        }
 
         /// <summary>Chatarra perdida en la última muerte (0 si no ha habido).</summary>
         public int LastDeathLoss { get { Sync(); return _lastDeathLoss; } }
@@ -62,13 +119,13 @@ namespace DarkFantasyGD.Core
         /// <summary>Se emite al avanzar el paso del Acto I o al registrar el resultado con peso (con el paso actual).</summary>
         public event Action<Act1Step> Act1Changed;
 
-        /// <summary>Paso actual del Acto I (solo en memoria).</summary>
+        /// <summary>Paso actual del Acto I.</summary>
         public Act1Step Act1Step { get { Sync(); return _act1Step; } }
 
         /// <summary>Se emite al avanzar el paso del Acto II (con el paso actual).</summary>
         public event Action<Act2Step> Act2Changed;
 
-        /// <summary>Paso actual del Acto II (solo en memoria).</summary>
+        /// <summary>Paso actual del Acto II.</summary>
         public Act2Step Act2Step { get { Sync(); return _act2Step; } }
 
         /// <summary>
@@ -83,6 +140,7 @@ namespace DarkFantasyGD.Core
             }
 
             _act2Step = step;
+            Persist();
             Act2Changed?.Invoke(_act2Step);
             return true;
         }
@@ -90,7 +148,7 @@ namespace DarkFantasyGD.Core
         /// <summary>Se emite al avanzar el paso del Acto III (con el paso actual).</summary>
         public event Action<Act3Step> Act3Changed;
 
-        /// <summary>Paso actual del Acto III (solo en memoria).</summary>
+        /// <summary>Paso actual del Acto III.</summary>
         public Act3Step Act3Step { get { Sync(); return _act3Step; } }
 
         /// <summary>
@@ -105,6 +163,7 @@ namespace DarkFantasyGD.Core
             }
 
             _act3Step = step;
+            Persist();
             Act3Changed?.Invoke(_act3Step);
             return true;
         }
@@ -122,6 +181,7 @@ namespace DarkFantasyGD.Core
             }
 
             _kipTruthChoice = choice;
+            Persist();
             return true;
         }
 
@@ -138,6 +198,7 @@ namespace DarkFantasyGD.Core
             }
 
             _kipReaction = reaction;
+            Persist();
             return true;
         }
 
@@ -158,16 +219,17 @@ namespace DarkFantasyGD.Core
 
             _malenOutcome = outcome;
             _finalMoralLevel = Mathf.Clamp(moralLevel, 1, 5);
+            Persist();
             return true;
         }
 
         /// <summary>Resultado de la primera decisión con peso del Acto I (None si aún no ha ocurrido).</summary>
         public Act1WeightyOutcome FirstWeightyOutcome { get { Sync(); return _firstWeightyOutcome; } }
 
-        /// <summary>Número de incursiones empezadas con BeginRaid en esta sesión (la apertura del Acto I no cuenta).</summary>
+        /// <summary>Número de incursiones empezadas con BeginRaid (la apertura del Acto I no cuenta).</summary>
         public int RaidsBegun { get { Sync(); return _raidsBegun; } }
 
-        /// <summary>True si falta mostrar la llegada a Camp tras la apertura del Acto I.</summary>
+        /// <summary>True si falta mostrar la llegada a Camp tras la apertura del Acto I (no se guarda).</summary>
         public bool PendingOpeningArrival { get { Sync(); return _pendingOpeningArrival; } }
 
         /// <summary>
@@ -182,6 +244,7 @@ namespace DarkFantasyGD.Core
             }
 
             _act1Step = step;
+            Persist();
             Act1Changed?.Invoke(_act1Step);
             return true;
         }
@@ -196,6 +259,7 @@ namespace DarkFantasyGD.Core
             }
 
             _firstWeightyOutcome = outcome;
+            Persist();
             Act1Changed?.Invoke(_act1Step);
             return true;
         }
@@ -228,6 +292,7 @@ namespace DarkFantasyGD.Core
             Sync();
             _morality = value;
             _hasMorality = true;
+            Persist();
         }
 
         /// <summary>Marca la sesión como iniciada (la llaman CampArrival y RaidDirector).</summary>
@@ -235,6 +300,7 @@ namespace DarkFantasyGD.Core
         {
             Sync();
             _hasStarted = true;
+            Persist();
         }
 
         /// <summary>Empieza una incursión: el botín de la incursión vuelve a 0.</summary>
@@ -244,27 +310,41 @@ namespace DarkFantasyGD.Core
             _hasStarted = true;
             _raidActive = true;
             _raidsBegun++;
-            _raidScrap = 0;
-            ScrapChanged?.Invoke(_raidScrap, _campStash);
+            _raidBag.Clear();
+            Persist();
+            ScrapChanged?.Invoke(_raidBag.Total, _stash.Total);
         }
 
+        /// <summary>Suma chatarra del tipo por defecto a la bolsa de la incursión.</summary>
         public void AddRaidScrap(int amount)
+        {
+            AddRaidScrap(null, amount);
+        }
+
+        /// <summary>Suma chatarra de un tipo a la bolsa de la incursión (id vacío = tipo por defecto del catálogo).</summary>
+        public void AddRaidScrap(string typeId, int amount)
         {
             Sync();
             if (amount <= 0) return;
-            _raidScrap += amount;
-            ScrapChanged?.Invoke(_raidScrap, _campStash);
+            if (string.IsNullOrEmpty(typeId))
+            {
+                typeId = DefaultScrapTypeId();
+            }
+
+            _raidBag.Add(typeId, amount);
+            Persist();
+            ScrapChanged?.Invoke(_raidBag.Total, _stash.Total);
         }
 
         /// <summary>Vuelve vivo: todo el botín pasa al campamento. Devuelve lo guardado.</summary>
         public int EndRaidAlive()
         {
             Sync();
-            int saved = _raidScrap;
-            _campStash += saved;
-            _raidScrap = 0;
+            int saved = _raidBag.Total;
+            _raidBag.MoveAllTo(_stash);
             _raidActive = false;
-            ScrapChanged?.Invoke(_raidScrap, _campStash);
+            Persist();
+            ScrapChanged?.Invoke(_raidBag.Total, _stash.Total);
             return saved;
         }
 
@@ -272,13 +352,12 @@ namespace DarkFantasyGD.Core
         public int EndRaidByDeath(float lossFraction)
         {
             Sync();
-            float fraction = Mathf.Clamp01(lossFraction);
-            int lost = Mathf.Min(_raidScrap, Mathf.CeilToInt(_raidScrap * fraction));
-            _campStash += _raidScrap - lost;
-            _raidScrap = 0;
+            int lost = _raidBag.LoseFraction(lossFraction);
+            _raidBag.MoveAllTo(_stash);
             _raidActive = false;
             _lastDeathLoss = lost;
-            ScrapChanged?.Invoke(_raidScrap, _campStash);
+            Persist();
+            ScrapChanged?.Invoke(_raidBag.Total, _stash.Total);
             return lost;
         }
 
@@ -297,28 +376,134 @@ namespace DarkFantasyGD.Core
             return pending;
         }
 
-        /// <summary>Reinicia todo el estado (para tests y pruebas manuales).</summary>
+        /// <summary>Reinicia todo el estado (para tests y pruebas manuales). No carga de disco ni escribe.</summary>
         public void ResetForTest()
         {
             ResetState();
             _epoch = s_epoch;
         }
 
+        /// <summary>Reinicia el estado y vuelve a cargar del guardado (solo pruebas: simula un arranque nuevo).</summary>
+        public void ReloadFromDiskForTest()
+        {
+            ResetState();
+            _epoch = s_epoch;
+            LoadFromDisk();
+        }
+
+        /// <summary>Instantánea del progreso actual para guardar.</summary>
+        public SaveData CaptureSnapshot()
+        {
+            Sync();
+            return BuildSnapshot();
+        }
+
+        /// <summary>
+        /// Fija todo el estado desde una instantánea. Marca la época actual para que Sync no lo borre después. No escribe a disco.
+        /// El rescate pendiente y la llegada de apertura pendiente nunca se restauran.
+        /// </summary>
+        public void ApplySnapshot(SaveData data)
+        {
+            if (data == null) return;
+
+            _epoch = s_epoch;
+            _hasStarted = data.hasStarted;
+            _hasMorality = data.hasMorality;
+            _morality = data.morality;
+            _act1Step = (Act1Step)data.act1Step;
+            _act2Step = (Act2Step)data.act2Step;
+            _act3Step = (Act3Step)data.act3Step;
+            _kipTruthChoice = (KipTruthChoice)data.kipTruthChoice;
+            _kipReaction = (KipFinalReaction)data.kipReaction;
+            _malenOutcome = (Act3MalenOutcome)data.malenOutcome;
+            _finalMoralLevel = data.finalMoralLevel;
+            _firstWeightyOutcome = (Act1WeightyOutcome)data.firstWeightyOutcome;
+            _raidsBegun = data.raidsBegun;
+            _weightyExecuted = data.weightyExecuted;
+            _weightySpared = data.weightySpared;
+            _raidActive = data.raidActive;
+            _raidBag.SetFrom(data.raidScrap);
+            _stash.SetFrom(data.campStash);
+            _pendingRescue = false;
+            _pendingOpeningArrival = false;
+            _lastDeathLoss = 0;
+        }
+
+        private SaveData BuildSnapshot()
+        {
+            return new SaveData
+            {
+                version = saveConfig != null ? saveConfig.Version : 0,
+                hasStarted = _hasStarted,
+                hasMorality = _hasMorality,
+                morality = _morality,
+                act1Step = (int)_act1Step,
+                act2Step = (int)_act2Step,
+                act3Step = (int)_act3Step,
+                kipTruthChoice = (int)_kipTruthChoice,
+                kipReaction = (int)_kipReaction,
+                malenOutcome = (int)_malenOutcome,
+                finalMoralLevel = _finalMoralLevel,
+                firstWeightyOutcome = (int)_firstWeightyOutcome,
+                raidsBegun = _raidsBegun,
+                weightyExecuted = _weightyExecuted,
+                weightySpared = _weightySpared,
+                raidActive = _raidActive,
+                raidScrap = _raidBag.ToStacks(),
+                campStash = _stash.ToStacks()
+            };
+        }
+
+        private string DefaultScrapTypeId()
+        {
+            return catalog != null ? catalog.DefaultTypeId : ScrapCatalog.FallbackDefaultId;
+        }
+
+        /// <summary>Autoguardado: escribe tras cada cambio persistente salvo supresión (el archivo es pequeño).</summary>
+        private void Persist()
+        {
+            if (_progressAssumed) return;
+            if (SaveService.IsSuppressed(saveConfig)) return;
+            SaveService.Save(saveConfig, BuildSnapshot());
+        }
+
+        private void LoadFromDisk()
+        {
+            _loadOutcome = SaveService.TryLoad(saveConfig, out SaveData data);
+            if (_loadOutcome != SaveLoadOutcome.Loaded) return;
+
+            ApplySnapshot(data);
+            if (_raidActive)
+            {
+                // Incursión a medias al cerrar el juego: su botín se da por salvado (como si hubiera vuelto con vida).
+                _raidBag.MoveAllTo(_stash);
+                _raidActive = false;
+                Persist();
+            }
+        }
+
+        // La carga de disco ocurre aquí, en el primer acceso de cada Play (época nueva), tras reiniciar. ApplySnapshot
+        // fija _epoch = s_epoch, así que este Sync no vuelve a borrar lo cargado.
         private void Sync()
         {
             if (_epoch != s_epoch)
             {
                 ResetState();
                 _epoch = s_epoch;
+                LoadFromDisk();
             }
         }
 
         private void ResetState()
         {
+            _progressAssumed = false;
             _hasMorality = false;
             _morality = 0;
-            _raidScrap = 0;
-            _campStash = 0;
+            _raidBag.Clear();
+            _stash.Clear();
+            _weightyExecuted = 0;
+            _weightySpared = 0;
+            _loadOutcome = SaveLoadOutcome.NotAttempted;
             _raidActive = false;
             _pendingRescue = false;
             _hasStarted = false;

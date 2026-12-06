@@ -71,6 +71,8 @@ Todos en el namespace `DarkFantasyGD.EditorTools`.
 | Checks/Enemy | `CombatChecks.RunEnemyChecks` |
 | Checks/Health | `CombatChecks.RunHealthChecks` |
 | Checks/Morality | `MoralityChecks.RunMoralityChecks` |
+| Checks/Save | `SaveChecks.RunSaveChecks` |
+| Checks/HUD | `HudChecks.RunHudChecks` |
 
 ### Play Mode
 
@@ -85,6 +87,8 @@ Todos en el namespace `DarkFantasyGD.EditorTools`.
 | Checks/Enemy (Play Mode) | `CombatChecks.RunEnemyPlaymodeChecks` (`EnemyPlaymodeChecks`) |
 | Checks/Health (Play Mode) | `CombatChecks.RunHealthPlaymodeChecks` (`HealthPlaymodeChecks`) |
 | Checks/Morality (Play Mode) | `MoralityChecks.RunMoralityPlaymodeChecks` (`MoralityPlaymodeChecks`) |
+| Checks/Save (Play Mode) | `SaveChecks.RunSavePlaymodeChecks` (`SavePlaymodeChecks`) |
+| Checks/HUD (Play Mode) | `HudChecks.RunHudPlaymodeChecks` (`HudPlaymodeChecks`) |
 
 **Cómo funcionan (leído en el código).** Cada `Run...PlaymodeChecks` llama a `<X>PlaymodeChecks.Begin()`, que abre la escena de prueba, guarda un estado en `SessionState`, espera a que el editor termine de compilar/importar (`SettleSeconds`) y entra en Play Mode con `EditorApplication.update`. Un corrutina-driver avanza por `EditorApplication.update` hasta terminar (con un `TimeoutSeconds`), registra errores de consola (`LogType.Error/Exception/Assert`) y sale de Play Mode. Al volver a Edit Mode, **solo si `Application.isBatchMode`**, llama a `EditorApplication.Exit(código)`. Está pensado para sobrevivir a la recarga de dominio (`[InitializeOnLoadMethod]` + `SessionState`).
 
@@ -106,7 +110,7 @@ Cada check imprime una línea por prueba y un resumen:
 [CampChecks] Fallos (camp playmode): N      (Play Mode)
 ```
 
-Prefijos: `Act1Checks`, `Act1StoryChecks`, `Act2Checks`, `Act3Checks`, `CameraFollowChecks`, `CampChecks`, `CombatChecks`, `MoralityChecks`. Los de Play Mode incluyen además un check "0 errores en consola".
+Prefijos: `Act1Checks`, `Act1StoryChecks`, `Act2Checks`, `Act3Checks`, `CameraFollowChecks`, `CampChecks`, `CombatChecks`, `MoralityChecks`, `SaveChecks`, `HudChecks`. Los de Play Mode incluyen además un check "0 errores en consola".
 
 Grep recomendado sobre los logs: `error CS`, `Exception`, `NullReference`, `FAIL`, `Fallos`. Un check pasa solo si `Fallos: 0` **y** no hay `FAIL`.
 

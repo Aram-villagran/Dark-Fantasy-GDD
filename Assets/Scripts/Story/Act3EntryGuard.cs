@@ -21,6 +21,8 @@ namespace DarkFantasyGD.Story
                 return;
             }
 
+            // Progreso supuesto: este Play no debe escribir en el guardado real.
+            session.MarkProgressAssumed();
             session.AdvanceAct1(Act1Step.Closed);
             session.AdvanceAct2(Act2Step.Closed);
         }

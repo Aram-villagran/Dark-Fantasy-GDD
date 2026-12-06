@@ -8,18 +8,15 @@ namespace DarkFantasyGD.Story
     /// en la parte baja de la pantalla, solo mientras el enemigo con peso está vulnerable (tras un parry
     /// perfecto). Entra y sale con fundido y desaparece al decidir. Solo se muestra las primeras N veces
     /// (Act1Data.MercyHintMaxShows) para no machacar. Usa tiempo sin escalar: la cámara lenta no lo ralentiza.
-    /// Se dibuja con OnGUI, igual que los demás placeholders de texto del proyecto.
+    /// No dibuja nada: expone su estado (Visible, Alpha, Text) y lo pinta MercyPromptView en el HUD uGUI.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class MercyHint : MonoBehaviour
     {
-        private const float ReferenceScreenHeight = 1080f;
-
         [SerializeField] private Act1Data data;
         [Tooltip("Enemigo con peso cuya vulnerabilidad activa el aviso.")]
         [SerializeField] private TrainingAttacker attacker;
 
-        private GUIStyle _style;
         private int _shownCount;
         private bool _active;
         private float _alpha;
@@ -29,6 +26,15 @@ namespace DarkFantasyGD.Story
 
         /// <summary>Opacidad actual (0 a MercyHintMaxAlpha).</summary>
         public float CurrentAlpha => _alpha;
+
+        /// <summary>Opacidad actual (alias de <see cref="CurrentAlpha"/> para las vistas).</summary>
+        public float Alpha => _alpha;
+
+        /// <summary>True mientras el aviso se ve (opacidad mayor que 0, incluido el fundido de salida).</summary>
+        public bool Visible => _alpha > 0f;
+
+        /// <summary>Texto del aviso (viene de Act1Data; vacío si faltan datos).</summary>
+        public string Text => data != null ? data.MercyHintText : string.Empty;
 
         /// <summary>Veces que se ha mostrado el aviso desde que existe el componente (una incursión).</summary>
         public int ShownCount => _shownCount;
@@ -91,30 +97,5 @@ namespace DarkFantasyGD.Story
             _alpha = Mathf.MoveTowards(_alpha, target, step);
         }
 
-        private void OnGUI()
-        {
-            if (_alpha <= 0f || data == null)
-            {
-                return;
-            }
-
-            if (_style == null)
-            {
-                _style = new GUIStyle(GUI.skin.label)
-                {
-                    alignment = TextAnchor.MiddleCenter,
-                    fontStyle = FontStyle.Normal
-                };
-            }
-
-            _style.fontSize = Mathf.Max(6, Mathf.RoundToInt(data.MercyHintFontSize * Screen.height / ReferenceScreenHeight));
-            Color color = data.MercyHintColor;
-            color.a = _alpha;
-            _style.normal.textColor = color;
-
-            float height = _style.fontSize * 2f;
-            Rect rect = new Rect(0f, Screen.height * data.MercyHintScreenY - height * 0.5f, Screen.width, height);
-            GUI.Label(rect, data.MercyHintText, _style);
-        }
     }
 }

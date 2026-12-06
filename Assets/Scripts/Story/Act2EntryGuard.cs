@@ -18,6 +18,8 @@ namespace DarkFantasyGD.Story
 
             if (session.Act1Step != Act1Step.Closed)
             {
+                // Progreso supuesto: este Play no debe escribir en el guardado real.
+                session.MarkProgressAssumed();
                 session.AdvanceAct1(Act1Step.Closed);
             }
         }
