@@ -83,6 +83,13 @@ namespace DarkFantasyGD.EditorTools
                 config.HealthLowThreshold > 0f && config.HealthLowThreshold < 1f
                 && config.BaseFontSize > 0 && config.HealthBarSize.x > 0f && config.HealthBarSize.y > 0f
                 && config.MoralityMarkSize.x > 0f && config.MercyFontSize > 0 && config.ScrapFontSize > 0);
+            Check("HudConfig: viñeta del Veredicto con duraciones, alfas y colores válidos",
+                config.VerdictFadeInDuration > 0f && config.VerdictFadeOutDuration > 0f && config.VerdictFlashDuration > 0f
+                && config.VerdictMaxAlpha > 0f && config.VerdictMaxAlpha <= 1f
+                && config.VerdictFlashAlpha > 0f && config.VerdictFlashAlpha <= 1f
+                && config.VerdictMoonInnerRadius >= 0f && config.VerdictMoonInnerRadius < 1f
+                && config.VerdictEdgeColor.b > config.VerdictEdgeColor.r
+                && config.VerdictFlashColor.r > config.VerdictFlashColor.b);
             Check("HudConfig: cinco nombres de nivel distintos",
                 new HashSet<string>
                 {
@@ -176,6 +183,13 @@ namespace DarkFantasyGD.EditorTools
                 ViewsWired(hud.HealthView, "background", "fill", "label")
                 && ViewsWired(hud.MoralityView, "label") && ViewsWired(hud.ScrapView, "label")
                 && ViewsWired(hud.MercyView, "label") && MarksWired(hud.MoralityView));
+
+            VerdictVignetteView verdictView = hud.VerdictView;
+            Check(n + "HUD: viñeta del Veredicto cableada (vista, imagen sin raycasts y March)",
+                verdictView != null && ViewsWired(verdictView, "image")
+                && Ref(so, "verdictView") && Ref(so, "march")
+                && so.FindProperty("march").objectReferenceValue == march
+                && verdictView.GetComponent<Image>() != null && !verdictView.GetComponent<Image>().raycastTarget);
         }
 
         private static void CheckOpeningHasNoHud()

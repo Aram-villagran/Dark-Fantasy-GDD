@@ -8,7 +8,7 @@ namespace DarkFantasyGD.Companion
 {
     /// <summary>
     /// Kip: acompaña a March sin pelear. Lo sigue por detrás, recoge chatarra, se esconde en los combates,
-    /// reacciona a rematar o perdonar y, si March cae, lo arrastra de vuelta al refugio.
+    /// es testigo del Veredicto (alza una piedra; si March remata, agacha la cabeza) y, si March cae, lo arrastra de vuelta al refugio.
     /// Nunca hace daño: no implementa IDamageable ni ataca. Rigidbody2D kinematic y sin collider sólido
     /// (como mucho un trigger pequeño con ScrapCollector, opcional: la recogida también se hace por distancia).
     /// </summary>
@@ -25,6 +25,8 @@ namespace DarkFantasyGD.Companion
         [SerializeField] private KipData data;
         [SerializeField] private PlayerController march;
         [SerializeField] private SpriteRenderer visual;
+        [Tooltip("Piedra placeholder (hijo 'Stone') que Kip alza durante el Veredicto.")]
+        [SerializeField] private Transform stone;
         [Tooltip("Amenazas de combate (cualquier MonoBehaviour que implemente ICombatThreat).")]
         [SerializeField] private MonoBehaviour[] threatSources = new MonoBehaviour[0];
         [SerializeField] private ScrapPickup[] scavengeTargets = new ScrapPickup[0];
@@ -40,12 +42,14 @@ namespace DarkFantasyGD.Companion
         private Color _baseColor = Color.white;
         private Vector3 _baseScale = Vector3.one;
         private Vector3 _visualBaseLocalPosition;
+        private Vector3 _smoothedScale = Vector3.one;
 
-        private float _reactEnd;
-        private float _reactDuration;
-        private float _reactShake;
-        private Color _reactTint;
-        private Vector2 _reactTarget;
+        // Testigo del Veredicto (tiempo sin escalar).
+        private SpriteRenderer _stoneRenderer;
+        private bool _stoneRaised;
+        private float _stoneProgress;
+        private float _bowRemaining;
+        private float _bowAmount;
 
         private Vector2 _dragDir;
         private bool _dragging;
@@ -59,7 +63,22 @@ namespace DarkFantasyGD.Companion
         private Vector2 _pointDir = Vector2.right;
 
         public KipState State => _state;
+        /// <summary>Datos de Kip (los lee el Editor para los tests).</summary>
+        public KipData Data => data;
+
         public bool IsHidden { get; private set; }
+
+        /// <summary>True mientras Kip tiene la piedra alzada (desde que se abre el Veredicto hasta que se cierra).</summary>
+        public bool IsStoneRaised => _stoneRaised;
+
+        /// <summary>True mientras Kip mantiene la cabeza gacha tras un remate.</summary>
+        public bool IsHeadBowed => _bowRemaining > 0f;
+
+        /// <summary>Altura de la piedra entre reposo (0) y alzada (1), para tests.</summary>
+        public float StoneProgress => _stoneProgress;
+
+        /// <summary>Cuánto está agachada la cabeza (0 a 1), para tests.</summary>
+        public float BowAmount => _bowAmount;
         public bool IsDraggingMarch => _dragging;
 
         /// <summary>(estado anterior, estado nuevo).</summary>
@@ -97,7 +116,21 @@ namespace DarkFantasyGD.Companion
             {
                 _baseColor = visual.color;
                 _baseScale = visual.transform.localScale;
+                _smoothedScale = _baseScale;
                 _visualBaseLocalPosition = visual.transform.localPosition;
+            }
+
+            if (stone != null)
+            {
+                // La piedra se afina desde KipData: color y tamaño se ajustan sin regenerar la escena.
+                stone.localScale = new Vector3(data.StoneScale, data.StoneScale, 1f);
+                _stoneRenderer = stone.GetComponent<SpriteRenderer>();
+                if (_stoneRenderer != null)
+                {
+                    _stoneRenderer.color = data.StoneColor;
+                }
+
+                stone.localPosition = new Vector3(data.StoneRestOffset.x, data.StoneRestOffset.y, stone.localPosition.z);
             }
 
             int pointCount = pointTargets != null ? pointTargets.Length : 0;
@@ -132,6 +165,8 @@ namespace DarkFantasyGD.Companion
             if (march != null)
             {
                 march.MercyDecisionMade += HandleMercyDecision;
+                march.VerdictStarted += HandleVerdictStarted;
+                march.VerdictEnded += HandleVerdictEnded;
             }
         }
 
@@ -140,7 +175,13 @@ namespace DarkFantasyGD.Companion
             if (march != null)
             {
                 march.MercyDecisionMade -= HandleMercyDecision;
+                march.VerdictStarted -= HandleVerdictStarted;
+                march.VerdictEnded -= HandleVerdictEnded;
             }
+
+            // Un Kip desactivado a medias no debe dejar la piedra alzada al reactivarse.
+            _stoneRaised = false;
+            _bowRemaining = 0f;
         }
 
         /// <summary>Coloca a Kip al instante (llegada al campamento).</summary>
@@ -170,6 +211,27 @@ namespace DarkFantasyGD.Companion
             SetState(KipState.Follow);
         }
 
+        // Kip es testigo del Veredicto: alza la piedra al abrirse y la baja al cerrarse. Si March remata, además agacha la cabeza.
+        private void HandleVerdictStarted(TrainingAttacker target)
+        {
+            if (_state == KipState.Rescue)
+            {
+                return;
+            }
+
+            _stoneRaised = true;
+            _bowRemaining = 0f;
+        }
+
+        private void HandleVerdictEnded(TrainingAttacker target, VerdictOutcome outcome)
+        {
+            _stoneRaised = false;
+            if (outcome == VerdictOutcome.Executed && _state != KipState.Rescue)
+            {
+                _bowRemaining = data.BowDuration;
+            }
+        }
+
         private void HandleMercyDecision(MercyDecision decision, EnemyWeight weight, int delta)
         {
             if (_state == KipState.Rescue)
@@ -177,33 +239,27 @@ namespace DarkFantasyGD.Companion
                 return;
             }
 
-            // PLACEHOLDER VISUAL: la reacción final de Kip a rematar/perdonar está PENDIENTE en el GDD.
-            float mult = weight == EnemyWeight.Weighty ? data.WeightyMultiplier : 1f;
-            Vector2 start = _body.position;
-            Vector2 marchPos = march.transform.position;
-            Vector2 away = start - marchPos;
-            float distance = away.magnitude;
-            away = distance > 0.01f ? away / distance : Vector2.down;
-
-            if (decision == MercyDecision.Execute)
-            {
-                _reactDuration = data.ExecuteDuration * mult;
-                _reactTint = data.ExecuteTint;
-                _reactShake = data.ExecuteShake * mult;
-                _reactTarget = start + away * (data.ExecuteRecoil * mult);
-            }
-            else
-            {
-                _reactDuration = data.SpareDuration * mult;
-                _reactTint = data.SpareTint;
-                _reactShake = 0f;
-                float approach = Mathf.Min(data.SpareApproach * mult, Mathf.Max(0f, distance - data.SpareMinDistance));
-                _reactTarget = start - away * approach;
-            }
-
-            _reactEnd = Time.time + _reactDuration;
-            SetState(KipState.React);
+            // El gesto visual lo hace el testigo del Veredicto; este evento solo avisa de que Kip ha presenciado la decisión.
             Reacted?.Invoke(decision, weight);
+        }
+
+        /// <summary>Anima la piedra y el agachado con tiempo sin escalar (ocurren en cámara lenta).</summary>
+        private void UpdateWitness()
+        {
+            float dt = Time.unscaledDeltaTime;
+            float step = dt / data.StoneMoveDuration;
+            _stoneProgress = Mathf.MoveTowards(_stoneProgress, _stoneRaised ? 1f : 0f, step);
+
+            _bowRemaining = Mathf.Max(0f, _bowRemaining - dt);
+            _bowAmount = Mathf.MoveTowards(_bowAmount, _bowRemaining > 0f ? 1f : 0f, dt / data.BowTransition);
+
+            if (stone != null)
+            {
+                float eased = Mathf.SmoothStep(0f, 1f, _stoneProgress);
+                Vector2 position = Vector2.Lerp(data.StoneRestOffset, data.StoneRaisedOffset, eased);
+                position.y -= data.StoneBowDrop * _bowAmount;
+                stone.localPosition = new Vector3(position.x, position.y, stone.localPosition.z);
+            }
         }
 
         private void FixedUpdate()
@@ -215,19 +271,6 @@ namespace DarkFantasyGD.Companion
             }
 
             UpdateTrailDirection();
-
-            if (_state == KipState.React)
-            {
-                if (Time.time >= _reactEnd)
-                {
-                    SetState(KipState.Follow);
-                }
-                else
-                {
-                    MoveToward(_reactTarget, data.ReactSpeed);
-                    return;
-                }
-            }
 
             Vector2 marchPos = march.transform.position;
             bool threat = TryGetThreat(marchPos, out Vector2 threatPos);
@@ -518,6 +561,8 @@ namespace DarkFantasyGD.Companion
 
         private void Update()
         {
+            UpdateWitness();
+
             if (visual == null)
             {
                 return;
@@ -527,16 +572,7 @@ namespace DarkFantasyGD.Companion
             Vector3 targetScale = _baseScale;
             Vector3 shake = Vector3.zero;
 
-            if (_state == KipState.React)
-            {
-                targetColor = _reactTint;
-                if (_reactShake > 0f)
-                {
-                    float remaining = _reactDuration > 0f ? Mathf.Clamp01((_reactEnd - Time.time) / _reactDuration) : 0f;
-                    shake = (Vector3)(UnityEngine.Random.insideUnitCircle * (_reactShake * remaining));
-                }
-            }
-            else if (IsHidden)
+            if (IsHidden)
             {
                 targetColor = _baseColor * data.HideTint;
                 targetScale = _baseScale * data.HideScale;
@@ -551,7 +587,11 @@ namespace DarkFantasyGD.Companion
 
             float t = 1f - Mathf.Exp(-data.VisualLerpSpeed * Time.deltaTime);
             visual.color = Color.Lerp(visual.color, targetColor, t);
-            visual.transform.localScale = Vector3.Lerp(visual.transform.localScale, targetScale, t);
+            _smoothedScale = Vector3.Lerp(_smoothedScale, targetScale, t);
+            // Cabeza gacha: aplasta en vertical y ensancha un poco, sin tocar la escala suavizada.
+            float squash = data.BowSquash * _bowAmount;
+            visual.transform.localScale = new Vector3(
+                _smoothedScale.x * (1f + squash * 0.5f), _smoothedScale.y * (1f - squash), _smoothedScale.z);
             // El temblor solo se aplica si el visual es un hijo; si es la propia raíz, escribir su posición pisaría el movimiento.
             if (visual.transform != transform)
             {
@@ -564,6 +604,10 @@ namespace DarkFantasyGD.Companion
             if (visual != null)
             {
                 visual.sortingOrder = Mathf.RoundToInt(-transform.position.y * SortingOrderFactor);
+                if (_stoneRenderer != null)
+                {
+                    _stoneRenderer.sortingOrder = visual.sortingOrder + 1;
+                }
             }
         }
     }

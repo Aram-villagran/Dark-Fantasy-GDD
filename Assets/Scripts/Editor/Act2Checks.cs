@@ -90,10 +90,17 @@ namespace DarkFantasyGD.EditorTools
                     && monastery.WeightyName == "Vigía del Sello");
             }
 
-            MoralityData morality = AssetDatabase.LoadAssetAtPath<MoralityData>(DevSetup.MoralityDataFolder + "/DefaultMorality.asset");
-            Check("MoralityData: cámara lenta de 1 s a escala 0.3",
-                morality != null && Mathf.Approximately(morality.SlowMotionDuration, 1f)
-                && Mathf.Approximately(morality.SlowMotionTimeScale, 0.3f));
+            PlayerMercyData mercy = AssetDatabase.LoadAssetAtPath<PlayerMercyData>(DevSetup.PlayerDataFolder + "/DefaultPlayerMercy.asset");
+            Check("PlayerMercyData: Veredicto de 1.2 s con cámara lenta a escala 0.3",
+                mercy != null && Mathf.Approximately(mercy.VerdictDuration, 1.2f)
+                && Mathf.Approximately(mercy.VerdictTimeScale, 0.3f));
+
+            TrainingAttackerData beast = AssetDatabase.LoadAssetAtPath<TrainingAttackerData>(DevSetup.Act2BeastAttackerAssetPath);
+            TrainingAttackerData common = AssetDatabase.LoadAssetAtPath<TrainingAttackerData>(DevSetup.DefaultTrainingAttackerAssetPath);
+            Check("fauna mutada: Act2BeastAttacker es bestia (no consciente) con los valores del común",
+                beast != null && common != null && !beast.Conscious && common.Conscious
+                && Mathf.Approximately(beast.Damage, common.Damage) && Mathf.Approximately(beast.StunOnParry, common.StunOnParry)
+                && beast.Weight == EnemyWeight.Common);
 
             // Reglas de código de las escenas del Acto II (el resto de reglas de Story las cubre Act1StoryChecks).
             bool clean = true;
@@ -148,6 +155,7 @@ namespace DarkFantasyGD.EditorTools
 
             int commons = 0;
             bool commonsOk = true;
+            bool commonsBeasts = true;
             foreach (TrainingAttacker attacker in FindAll<TrainingAttacker>(scene))
             {
                 if (attacker == weighty)
@@ -157,19 +165,19 @@ namespace DarkFantasyGD.EditorTools
 
                 commons++;
                 commonsOk &= attacker.Weight == EnemyWeight.Common && attacker.gameObject.activeSelf;
+                commonsBeasts &= attacker.Data != null && !attacker.Data.Conscious;
             }
 
             Check($"{label}: tres enemigos comunes activos y uno con peso", commons == 3 && commonsOk
                 && weighty != null && weighty.Weight == EnemyWeight.Weighty);
+            Check($"{label}: los comunes son fauna mutada (bestias: el parry solo aturde) y el enemigo con peso es consciente",
+                commonsBeasts && weighty != null && weighty.Data != null && weighty.Data.Conscious);
             Check($"{label}: el enemigo con peso está ACTIVO al guardar, con súplica y marcas pálidas",
                 weightyGo.activeSelf && weightyGo.GetComponent<BeggingVisual>() != null
                 && weightyGo.GetComponent<PaleMarks>() != null && weightyGo.GetComponent<PaleMarks>().MarkCount > 0);
 
-            WeightyMercySlowMotion slow = Find<WeightyMercySlowMotion>(scene);
-            SerializedProperty targets = slow != null ? new SerializedObject(slow).FindProperty("targets") : null;
-            Check($"{label}: la cámara lenta apunta al enemigo con peso",
-                slow != null && Ref(slow, "data") && targets != null && targets.arraySize == 1
-                && targets.GetArrayElementAtIndex(0).objectReferenceValue == weighty);
+            Check($"{label}: sin objeto de cámara lenta aparte (la hace el Veredicto de March)",
+                !DevSetup.HasRootEndingWith(scene, "SlowMotion"));
 
             Check($"{label}: March con PlayerMorality, piedad y Resplandor",
                 march.GetComponent<PlayerMorality>() != null && Ref(march, "morality") && Ref(march, "mercyData")
@@ -250,12 +258,15 @@ namespace DarkFantasyGD.EditorTools
             Check("Malen: con piedad (puede rematar y perdonar)", Ref(malen, "mercyData"));
 
             int enemies = 0;
+            bool faunaBeasts = true;
             foreach (TrainingAttacker attacker in FindAll<TrainingAttacker>(scene))
             {
                 enemies += attacker.Weight == EnemyWeight.Common ? 1 : 0;
+                faunaBeasts &= attacker.Data != null && !attacker.Data.Conscious;
             }
 
             Check("Malen: dos o tres enemigos comunes", enemies >= 2 && enemies <= 3);
+            Check("Malen: la fauna que la ataca son bestias (el parry solo aturde)", faunaBeasts);
 
             Check("Malen: director con todos sus campos",
                 Ref(director, "session") && Ref(director, "data") && Ref(director, "loopData") && Ref(director, "malen")

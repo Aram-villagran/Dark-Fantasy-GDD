@@ -61,7 +61,6 @@ namespace DarkFantasyGD.EditorTools
         private static TrainingAttacker _common;
         private static TrainingAttacker _weighty;
         private static SceneExit _raidExit;
-        private static WeightyMercySlowMotion _slow;
         private static BeggingVisual _begging;
         private static int _decisionEvents;
         private static Act1WeightyOutcome _lastDecision;
@@ -384,6 +383,13 @@ namespace DarkFantasyGD.EditorTools
         }
 
         /// <summary>Parry perfecto contra el enemigo, que queda aturdido (vulnerable).</summary>
+        private static IEnumerator StunEnemyReady(TrainingAttacker enemy)
+        {
+            // Parry perfecto y espera (tiempo real) al bloqueo de entrada del Veredicto: listo para rematar o perdonar.
+            yield return StunEnemy(enemy);
+            yield return WaitReal(_march.MercyData.VerdictInputLock + 0.05f);
+        }
+
         private static IEnumerator StunEnemy(TrainingAttacker enemy)
         {
             yield return WaitForReal(PlayerFree, 3f);
@@ -451,7 +457,6 @@ namespace DarkFantasyGD.EditorTools
             _march = Find<PlayerController>();
             _morality = Find<PlayerMorality>();
             _raid = Find<Act1RaidDirector>();
-            _slow = Find<WeightyMercySlowMotion>();
             _raidExit = Find<SceneExit>();
             Transform commonRoot = FindRoot(DevSetup.RaidCommonEnemyName);
             Transform weightyRoot = FindRoot(DevSetup.RaidWeightyEnemyName);
@@ -486,16 +491,17 @@ namespace DarkFantasyGD.EditorTools
                 };
             }
 
-            if (_slow != null)
+            if (_march != null)
             {
-                _slow.SlowMotionStarted += () => _slowStart = Time.unscaledTime;
-                _slow.SlowMotionEnded += () => _slowEnd = Time.unscaledTime;
+                // La cámara lenta es la del Veredicto de March.
+                _march.VerdictStarted += attacker => _slowStart = Time.unscaledTime;
+                _march.VerdictEnded += (attacker, outcome) => _slowEnd = Time.unscaledTime;
             }
         }
 
         private static bool RaidRefsOk()
         {
-            return _march != null && _morality != null && _raid != null && _slow != null && _raidExit != null
+            return _march != null && _morality != null && _raid != null && _raidExit != null
                 && _common != null && _weighty != null && _begging != null;
         }
 
@@ -503,7 +509,7 @@ namespace DarkFantasyGD.EditorTools
         {
             _session.ResetForTest();
             yield return LoadRaid();
-            Check("Act1_Raid cargada con March, moral, director, enemigos, cámara lenta, súplica y salida", RaidRefsOk());
+            Check("Act1_Raid cargada con March, moral, director, enemigos, súplica y salida", RaidRefsOk());
             if (!RaidRefsOk())
             {
                 yield break;
@@ -547,7 +553,7 @@ namespace DarkFantasyGD.EditorTools
             yield return StunEnemy(_weighty);
             bool stunned = _ok;
             Check("el parry perfecto deja al enemigo con peso vulnerable (suplica)", stunned && _weighty.IsVulnerable);
-            Check("hay cámara lenta (no pausa)", _slow.IsActive && Time.timeScale > 0f && Time.timeScale < 1f);
+            Check("hay cámara lenta del Veredicto (no pausa)", _march.IsInVerdict && Time.timeScale > 0f && Time.timeScale < 1f);
             yield return WaitForReal(() => _begging.KneelAmount > 0.99f, 1.5f);
             Check($"se arrodilla: el visual se encoge a {_data.KneelScaleY:F2}",
                 _ok && _begging.IsKneeling && Mathf.Abs(_begging.CurrentScaleFactor - _data.KneelScaleY) < 0.03f);
@@ -555,10 +561,11 @@ namespace DarkFantasyGD.EditorTools
             yield return WaitForReal(() => !_weighty.IsVulnerable, 8f);
             Check("sin hacer nada el enemigo se recupera", _ok && !_weighty.IsDead
                 && _weighty.CurrentPhase != TrainingAttacker.Phase.Spared);
-            yield return WaitForReal(() => !_slow.IsActive && _slowEnd >= 0f, 2f);
+            yield return WaitForReal(() => !_march.IsInVerdict && _slowEnd >= 0f, 2f);
             float slowDuration = _slowEnd - _slowStart;
-            Check($"la cámara lenta dura {_moralityData.SlowMotionDuration:F1}s reales ({slowDuration:F2}s) y el tiempo se restaura",
-                _ok && Mathf.Abs(slowDuration - _moralityData.SlowMotionDuration) < 0.35f && Mathf.Approximately(Time.timeScale, 1f));
+            float verdictDuration = _march.MercyData.VerdictDuration;
+            Check($"el Veredicto dura {verdictDuration:F1}s reales ({slowDuration:F2}s) y el tiempo se restaura",
+                _ok && Mathf.Abs(slowDuration - verdictDuration) < 0.35f && Mathf.Approximately(Time.timeScale, 1f));
             yield return WaitForReal(() => _begging.KneelAmount < 0.01f, 1.5f);
             Check("al recuperarse se levanta", _ok && !_begging.IsKneeling);
             Check("no hacer nada no registra nada ni abre la salida",
@@ -579,8 +586,8 @@ namespace DarkFantasyGD.EditorTools
             // c) Rematar: se registra Executed y se abre la salida.
             yield return WaitForReal(() => !_march.Health.IsInvulnerable, 3f);
             _weighty.AutoAttack = false;
-            yield return StunEnemy(_weighty);
-            Check("segundo parry perfecto vuelve a dejarlo vulnerable", _ok && _slow.IsActive);
+            yield return StunEnemyReady(_weighty);
+            Check("segundo parry perfecto vuelve a dejarlo vulnerable y abre el Veredicto", _ok && _march.IsInVerdict);
             int before = _morality.Value;
             bool executed = _march.TryExecute();
             Check("rematar al enemigo con peso", executed && _weighty.IsDead);
@@ -590,7 +597,7 @@ namespace DarkFantasyGD.EditorTools
             Check("remate: la moral se aplica como siempre (peso)",
                 _lastMercy == MercyDecision.Execute && _lastMercyDelta == _moralityData.WeightyExecuteDelta
                 && _morality.Value == before + _lastMercyDelta);
-            Check("remate: la cámara lenta termina al resolverse", !_slow.IsActive && Mathf.Approximately(Time.timeScale, 1f));
+            Check("remate: la cámara lenta termina al resolverse", !_march.IsInVerdict && Mathf.Approximately(Time.timeScale, 1f));
             Check("tras decidir se activa el disparador neutro hacia el flashback",
                 _raidExit.gameObject.activeSelf && _raid.ExitActive && _raidExit.CurrentTargetSceneName == _data.FlashbackSceneName);
 
@@ -619,8 +626,8 @@ namespace DarkFantasyGD.EditorTools
                 && _session.Act1Step == Act1Step.NotStarted);
             _raid.SpawnWeighty();
             Check("el enemigo con peso aparece", _weighty.gameObject.activeSelf);
-            yield return StunEnemy(_weighty);
-            Check("parry perfecto: suplica con cámara lenta", _ok && _slow.IsActive && _begging.IsKneeling);
+            yield return StunEnemyReady(_weighty);
+            Check("parry perfecto: suplica con cámara lenta", _ok && _march.IsInVerdict && _begging.IsKneeling);
 
             int before = _morality.Value;
             bool spared = _march.TrySpare();
@@ -814,7 +821,7 @@ namespace DarkFantasyGD.EditorTools
             // La moral no cambia ni rematando ni perdonando.
             int mercyBefore = _mercyEvents;
             TrainingAttacker first = LeastDamagedEnemy(null);
-            yield return StunEnemy(first);
+            yield return StunEnemyReady(first);
             bool stunned = _ok;
             bool executed = stunned && _march.TryExecute();
             Check("flashback: March puede rematar con los mismos controles", executed && first.IsDead);
@@ -823,7 +830,7 @@ namespace DarkFantasyGD.EditorTools
 
             yield return WaitForReal(PlayerFree, 3f);
             TrainingAttacker second = LeastDamagedEnemy(first);
-            yield return StunEnemy(second);
+            yield return StunEnemyReady(second);
             bool spared = _ok && _march.TrySpare();
             Check("flashback: March puede perdonar con los mismos controles",
                 spared && second.CurrentPhase == TrainingAttacker.Phase.Spared);

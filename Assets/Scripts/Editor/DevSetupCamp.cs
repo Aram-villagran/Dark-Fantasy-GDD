@@ -24,6 +24,7 @@ namespace DarkFantasyGD.EditorTools
         public const string SessionDataFolder = "Assets/Data/Session";
         public const string CampDataFolder = "Assets/Data/Camp";
         public const string CompanionDataFolder = "Assets/Data/Companion";
+        public const string KipStoneName = "Stone";
         public const string RunSessionAssetPath = SessionDataFolder + "/RunSession.asset";
         public const string CampLoopAssetPath = CampDataFolder + "/DefaultCampLoop.asset";
         public const string CampfireMoodAssetPath = CampDataFolder + "/DefaultCampfireMood.asset";
@@ -520,6 +521,38 @@ namespace DarkFantasyGD.EditorTools
             AssignReference(kip, "data", data, ref changes);
             AssignReference(kip, "march", march, ref changes);
             AssignReference(kip, "visual", kip.GetComponent<SpriteRenderer>(), ref changes);
+            AssignReference(kip, "stone", EnsureKipStone(kip, data, ref changes), ref changes);
+        }
+
+        /// <summary>
+        /// Piedra placeholder de Kip (testigo del Veredicto): hijo "Stone" con el mismo sprite circular que Kip. Su color,
+        /// escala y posición las fija KipCompanion en Awake desde KipData; aquí solo se crea con valores iniciales.
+        /// </summary>
+        private static Transform EnsureKipStone(KipCompanion kip, KipData data, ref int changes)
+        {
+            Transform stone = kip.transform.Find(KipStoneName);
+            if (stone == null)
+            {
+                GameObject go = new GameObject(KipStoneName);
+                go.transform.SetParent(kip.transform, false);
+                stone = go.transform;
+                changes++;
+            }
+
+            SpriteRenderer renderer = stone.GetComponent<SpriteRenderer>();
+            if (renderer == null)
+            {
+                renderer = stone.gameObject.AddComponent<SpriteRenderer>();
+                renderer.sprite = kip.GetComponent<SpriteRenderer>().sprite;
+                renderer.color = data.StoneColor;
+                Material material = LoadSpriteMaterial();
+                if (material != null) renderer.sharedMaterial = material;
+                stone.localScale = new Vector3(data.StoneScale, data.StoneScale, 1f);
+                stone.localPosition = new Vector3(data.StoneRestOffset.x, data.StoneRestOffset.y, 0f);
+                changes++;
+            }
+
+            return stone;
         }
 
         private static GameObject CreateScrapPickup(string name, Vector2 position, Sprite circle)

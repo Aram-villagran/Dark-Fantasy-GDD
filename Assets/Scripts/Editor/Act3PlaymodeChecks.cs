@@ -47,7 +47,6 @@ namespace DarkFantasyGD.EditorTools
 
         private static PlayerController _march;
         private static PlayerMorality _morality;
-        private static WeightyMercySlowMotion _slow;
         private static int _mercyEvents;
         private static MercyDecision _lastMercy;
         private static int _lastMercyDelta;
@@ -328,6 +327,15 @@ namespace DarkFantasyGD.EditorTools
         {
             yield return ParryEnemy(enemy);
             _ok = _parried && enemy.IsVulnerable;
+        }
+
+        /// <summary>Parry perfecto y espera (tiempo real) al bloqueo de entrada del Veredicto: listo para decidir (_ok).</summary>
+        private static IEnumerator StunEnemyReady(TrainingAttacker enemy)
+        {
+            yield return StunEnemy(enemy);
+            bool stunned = _ok;
+            yield return WaitReal(_march.MercyData.VerdictInputLock + 0.05f);
+            _ok = stunned;
         }
 
         /// <summary>Copia en memoria de Act3Data con tiempos cortos, asignada al campo "data" del director.</summary>
@@ -719,7 +727,6 @@ namespace DarkFantasyGD.EditorTools
             yield return LoadScene("Act3_Boveda");
             _march = Find<PlayerController>();
             _morality = Find<PlayerMorality>();
-            _slow = Find<WeightyMercySlowMotion>();
             refs.Director = Find<Act3VaultDirector>();
             refs.Boss = Find<Act3MalenBoss>();
             refs.Kip = Find<Act3KipActor>();
@@ -799,8 +806,8 @@ namespace DarkFantasyGD.EditorTools
             VaultRefs refs = new VaultRefs();
             yield return LoadVault(refs);
             Check($"{label}: escena con director, jefe, Malen, Kip, 4 comunes y 2 con peso",
-                refs.Ok && _march != null && _morality != null && _slow != null);
-            if (!refs.Ok || _march == null || _morality == null || _slow == null)
+                refs.Ok && _march != null && _morality != null);
+            if (!refs.Ok || _march == null || _morality == null)
             {
                 yield break;
             }
@@ -838,8 +845,8 @@ namespace DarkFantasyGD.EditorTools
                 && refs.Weighties[1].gameObject.activeSelf);
 
             // Primer pesado: perdonar (+8).
-            yield return StunEnemy(refs.Weighties[0]);
-            Check($"{label}: parry perfecto sobre el primer pesado: vulnerable y cámara lenta", _ok && _slow.IsActive);
+            yield return StunEnemyReady(refs.Weighties[0]);
+            Check($"{label}: parry perfecto sobre el primer pesado: vulnerable y cámara lenta", _ok && _march.IsInVerdict);
             int moralBefore = _morality.Value;
             bool resolved = _march.TrySpare();
             Check($"{label}: perdonar al primer pesado", resolved && refs.Weighties[0].CurrentPhase == TrainingAttacker.Phase.Spared);
@@ -851,7 +858,7 @@ namespace DarkFantasyGD.EditorTools
                 && director.Phase == Act3VaultPhase.Weighty);
 
             // Segundo pesado: rematar (-15).
-            yield return StunEnemy(refs.Weighties[1]);
+            yield return StunEnemyReady(refs.Weighties[1]);
             Check($"{label}: parry perfecto sobre el segundo pesado", _ok);
             moralBefore = _morality.Value;
             resolved = _march.TryExecute();
@@ -890,7 +897,7 @@ namespace DarkFantasyGD.EditorTools
             yield return ParryEnemy(malen);
             Check($"{label}: parry a Malen en pelea: aturdido pero NO vulnerable, sin cámara lenta ni decisión",
                 _parried && malen.CurrentPhase == TrainingAttacker.Phase.Stunned && !malen.IsVulnerable
-                && !_slow.IsActive && Mathf.Approximately(Time.timeScale, 1f) && finalOpened == 0
+                && !_march.IsInVerdict && Mathf.Approximately(Time.timeScale, 1f) && finalOpened == 0
                 && director.CapturedMoralLevel == 0);
             Check($"{label}: rematar y perdonar a Malen en pelea no hacen nada",
                 !_march.TryExecute() && !_march.TrySpare() && boss.Phase == Act3MalenBossPhase.Fighting
@@ -907,11 +914,12 @@ namespace DarkFantasyGD.EditorTools
 
             // Parry en la fase final: se abre la decisión. Nivel 4 en el borde: la decisión lo bajará a 3.
             _morality.SetValueForDebug(_moralityData.Level4Min);
-            yield return StunEnemy(malen);
+            yield return StunEnemyReady(malen);
             Check($"{label}: parry perfecto en la fase final: vulnerable y FinalParryOpened",
                 _ok && finalOpened == 1 && malen.IsVulnerable);
-            Check($"{label}: cámara lenta (escala {Time.timeScale:F2} < 1) y nivel moral capturado (4)",
-                _slow.IsActive && Time.timeScale < 1f && Mathf.Abs(Time.timeScale - _moralityData.SlowMotionTimeScale) < 0.06f
+            Check($"{label}: Veredicto con cámara lenta (escala {Time.timeScale:F2} < 1) y nivel moral capturado (4)",
+                _march.IsInVerdict && Time.timeScale < 1f
+                && Mathf.Abs(Time.timeScale - _march.MercyData.VerdictTimeScale) < 0.06f
                 && director.CapturedMoralLevel == 4);
 
             resolved = _march.TryExecute();
@@ -924,7 +932,7 @@ namespace DarkFantasyGD.EditorTools
                 _session.Act3Step == Act3Step.MalenDecided && director.Phase == Act3VaultPhase.Decided
                 && boss.Phase == Act3MalenBossPhase.Resolved);
             Check($"{label}: la cámara lenta termina y el tiempo vuelve a 1",
-                !_slow.IsActive && Mathf.Approximately(Time.timeScale, 1f));
+                !_march.IsInVerdict && Mathf.Approximately(Time.timeScale, 1f));
             Check($"{label}: las fases van en orden (Weighty, ToArena, Discovery, Duel, Decided)",
                 phases.Count == 5 && phases[0] == Act3VaultPhase.Weighty && phases[1] == Act3VaultPhase.ToArena
                 && phases[2] == Act3VaultPhase.Discovery && phases[3] == Act3VaultPhase.Duel
@@ -946,8 +954,8 @@ namespace DarkFantasyGD.EditorTools
             _session.StoreMorality(ValueForLevel(4));
             VaultRefs refs = new VaultRefs();
             yield return LoadVault(refs);
-            Check($"{label}: escena cargada tras decidir", refs.Ok && _march != null && _morality != null && _slow != null);
-            if (!refs.Ok || _march == null || _morality == null || _slow == null)
+            Check($"{label}: escena cargada tras decidir", refs.Ok && _march != null && _morality != null);
+            if (!refs.Ok || _march == null || _morality == null)
             {
                 yield break;
             }
@@ -982,9 +990,9 @@ namespace DarkFantasyGD.EditorTools
             // Parry: perdonar. Nivel 4 en el borde: perdonar (+8) lo sube a 5.
             _morality.SetValueForDebug(_moralityData.Level5Min - 5);
             Check($"{label}: la moral está en el nivel 4 antes del parry", (int)_morality.Level == 4);
-            yield return StunEnemy(malen);
+            yield return StunEnemyReady(malen);
             Check($"{label}: parry perfecto: vulnerable y cámara lenta (escala < 1)",
-                _ok && _slow.IsActive && Time.timeScale < 1f && director.CapturedMoralLevel == 4);
+                _ok && _march.IsInVerdict && Time.timeScale < 1f && director.CapturedMoralLevel == 4);
             bool resolved = _march.TrySpare();
             Check($"{label}: perdonar a Malen", resolved && malen.CurrentPhase == TrainingAttacker.Phase.Spared);
             Check($"{label}: desenlace Spared con el nivel capturado (4) aunque la decisión sube la moral al {(int)_morality.Level}",

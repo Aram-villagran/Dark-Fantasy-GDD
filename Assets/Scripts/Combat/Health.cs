@@ -96,6 +96,28 @@ namespace DarkFantasyGD.Combat
             return applied;
         }
 
+        /// <summary>
+        /// Recupera vida con tope en el máximo. Devuelve la vida realmente recuperada (0 si está muerto,
+        /// ya está llena o la cantidad no es positiva). Emite Changed solo si cambia.
+        /// </summary>
+        public float Heal(float amount)
+        {
+            if (!_initialized || IsDead || amount <= 0f)
+            {
+                return 0f;
+            }
+
+            float applied = Mathf.Min(amount, data.MaxHealth - _current);
+            if (applied <= 0f)
+            {
+                return 0f;
+            }
+
+            _current += applied;
+            Changed?.Invoke(_current, data.MaxHealth);
+            return applied;
+        }
+
         /// <summary>Restaura la vida completa y limpia la invulnerabilidad.</summary>
         public void ResetHealth()
         {

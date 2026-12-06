@@ -59,7 +59,19 @@ namespace DarkFantasyGD.Camp
             if (ArrivedByRescue || LastArrivalWasOpening || ArrivedAfterAct1Opening)
             {
                 PlaceMarch(restPoint.position);
-                march.EnterDowned(loopData.WakeUpDuration, loopData.WakeUpMinBeforeInput);
+                if (ArrivedByRescue)
+                {
+                    // Tras el rescate despierta asustado, como de una pesadilla. La duración total nunca baja de la secuencia.
+                    NightmareWakeSettings nightmare = new NightmareWakeSettings(
+                        loopData.NightmareStartleDuration, loopData.NightmareStartleAmount, loopData.NightmareStartleShake,
+                        loopData.NightmareBreathCount, loopData.NightmareBreathDuration, loopData.NightmareBreathScale,
+                        loopData.NightmarePauseBeforeRise, loopData.NightmareWorriedLinger);
+                    march.EnterNightmareWake(loopData.WakeUpDuration, nightmare);
+                }
+                else
+                {
+                    march.EnterDowned(loopData.WakeUpDuration, loopData.WakeUpMinBeforeInput);
+                }
 
                 if (kip != null)
                 {
@@ -75,7 +87,7 @@ namespace DarkFantasyGD.Camp
                 if (ArrivedByRescue)
                 {
                     _message = $"Kip te trajo de vuelta al refugio. Perdiste {session.LastDeathLoss} de chatarra.";
-                    _messageEnd = Time.time + loopData.WakeUpDuration + 2f;
+                    _messageEnd = Time.time + Mathf.Max(loopData.WakeUpDuration, loopData.NightmareSequenceDuration) + 2f;
                 }
             }
             else

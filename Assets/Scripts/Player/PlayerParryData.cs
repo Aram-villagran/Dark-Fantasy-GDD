@@ -17,12 +17,6 @@ namespace DarkFantasyGD.Player
         [Tooltip("Semiángulo (grados) del cono frontal que puede desviarse.")]
         [SerializeField, Range(0f, 180f)] private float frontalHalfAngle = 60f;
 
-        [Header("Contraataque")]
-        [Tooltip("Segundos que dura la ventana de contraataque tras un parry exitoso.")]
-        [SerializeField, Min(0f)] private float counterWindowDuration = 0.6f;
-        [Tooltip("Multiplicador de daño del ataque de contraataque.")]
-        [SerializeField, Min(0f)] private float counterDamageMultiplier = 2f;
-
         [Header("Fallo")]
         [Tooltip("Segundos que March queda expuesto (sin actuar) tras fallar un parry.")]
         [SerializeField, Min(0f)] private float exposedDuration = 0.6f;
@@ -31,8 +25,6 @@ namespace DarkFantasyGD.Player
         public float ParryRecovery => parryRecovery;
         public float ParryCooldown => parryCooldown;
         public float FrontalHalfAngle => frontalHalfAngle;
-        public float CounterWindowDuration => counterWindowDuration;
-        public float CounterDamageMultiplier => counterDamageMultiplier;
         public float ExposedDuration => exposedDuration;
 
         /// <summary>Duración total del estado de parry (ventana + recuperación).</summary>

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using DarkFantasyGD.Combat;
+using DarkFantasyGD.Companion;
 using DarkFantasyGD.Core;
 using DarkFantasyGD.Morality;
 using DarkFantasyGD.Player;
@@ -275,11 +276,98 @@ namespace DarkFantasyGD.EditorTools
                 yield return WaitForReal(() => hint.Visible && mercyView.DisplayedText == hint.Text, 3f);
                 Check("aviso de piedad: forzar MercyHint visible muestra su texto en la vista", _ok && hint.Text.Length > 0);
                 Check("aviso de piedad: la opacidad de la vista sigue a MercyHint", mercyView.DisplayedAlpha > 0f);
+                Check("aviso de piedad: el texto es «Q — rematar · R — perdonar» (sin controles antiguos)",
+                    hint.Text.Contains("Q") && hint.Text.Contains("rematar") && hint.Text.Contains("R")
+                    && hint.Text.Contains("perdonar") && !hint.Text.Contains("Mantén") && !hint.Text.Contains("Parry"));
 
                 ended.Invoke(hint, new object[] { attacker });
                 yield return WaitForReal(() => !hint.Visible && mercyView.DisplayedText.Length == 0, 3f);
                 Check("aviso de piedad: se oculta al terminar la vulnerabilidad", _ok);
             }
+
+            yield return VerdictCase(hud, march, config);
+        }
+
+        /// <summary>Dispara los eventos del Veredicto de March (sin abrir uno real) y los lee la viñeta y Kip.</summary>
+        private static void RaiseMarchEvent(PlayerController march, string eventName, params object[] args)
+        {
+            FieldInfo field = typeof(PlayerController).GetField(eventName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Delegate handlers = field != null ? (Delegate)field.GetValue(march) : null;
+            handlers?.DynamicInvoke(args);
+        }
+
+        // Viñeta del Veredicto y Kip testigo. Todo con tiempo sin escalar (el Veredicto real va en cámara lenta).
+        private static IEnumerator VerdictCase(GameHud hud, PlayerController march, HudConfig config)
+        {
+            VerdictVignetteView vignette = hud.VerdictView;
+            KipCompanion kip = UnityEngine.Object.FindAnyObjectByType<KipCompanion>();
+            Check("viñeta del Veredicto presente y oculta al empezar",
+                vignette != null && !vignette.IsShowing && vignette.CurrentAlpha <= 0.001f);
+            if (vignette == null)
+            {
+                yield break;
+            }
+
+            // Spared: fundido normal, sin destello; la piedra de Kip sube y baja.
+            RaiseMarchEvent(march, "VerdictStarted", new object[] { null });
+            Check("viñeta: IsShowing al empezar el Veredicto", vignette.IsShowing);
+            if (kip != null)
+            {
+                Check("Kip alza la piedra al empezar el Veredicto", kip.IsStoneRaised);
+            }
+
+            yield return WaitForReal(() => vignette.CurrentAlpha >= config.VerdictMaxAlpha - 0.01f, config.VerdictFadeInDuration + 2f);
+            Check("viñeta: llega a su opacidad máxima con fundido", _ok);
+            Check("viñeta: color azul medianoche (sin carmesí)",
+                vignette.CurrentColor.b > vignette.CurrentColor.r && !vignette.IsFlashing);
+            if (kip != null)
+            {
+                yield return WaitForReal(() => kip.StoneProgress > 0.99f, kip.Data.StoneMoveDuration + 2f);
+                Check("Kip: la piedra llega arriba", _ok);
+            }
+
+            RaiseMarchEvent(march, "VerdictEnded", null, VerdictOutcome.Spared);
+            yield return null;
+            Check("viñeta: Spared no dispara destello", !vignette.IsShowing && !vignette.IsFlashing
+                && vignette.CurrentColor.b > vignette.CurrentColor.r);
+            yield return WaitForReal(() => vignette.CurrentAlpha <= 0.001f, config.VerdictFadeOutDuration + 2f);
+            Check("viñeta: se oculta tras perdonar", _ok);
+            if (kip != null)
+            {
+                Check("Kip: baja la piedra al perdonar y no agacha la cabeza", !kip.IsStoneRaised && !kip.IsHeadBowed);
+                yield return WaitForReal(() => kip.StoneProgress < 0.01f, kip.Data.StoneMoveDuration + 2f);
+                Check("Kip: la piedra vuelve a reposo", _ok);
+            }
+
+            // Executed: destello carmesí que se desvanece y Kip agacha la cabeza.
+            RaiseMarchEvent(march, "VerdictStarted", new object[] { null });
+            yield return WaitForReal(() => vignette.CurrentAlpha >= config.VerdictMaxAlpha - 0.01f, config.VerdictFadeInDuration + 2f);
+            RaiseMarchEvent(march, "VerdictEnded", null, VerdictOutcome.Executed);
+            yield return null;
+            Color flash = vignette.CurrentColor;
+            Check("viñeta: Executed dispara destello carmesí",
+                vignette.IsFlashing && flash.r > flash.b && flash.a >= config.VerdictFlashAlpha * 0.5f);
+            if (kip != null)
+            {
+                Check("Kip: agacha la cabeza y baja la piedra al rematar", kip.IsHeadBowed && !kip.IsStoneRaised);
+            }
+
+            yield return WaitForReal(() => !vignette.IsFlashing && vignette.CurrentAlpha <= 0.001f,
+                config.VerdictFlashDuration + config.VerdictFadeOutDuration + 2f);
+            Check("viñeta: el destello se desvanece y la viñeta se oculta", _ok);
+            if (kip != null)
+            {
+                yield return WaitForReal(() => !kip.IsHeadBowed, kip.Data.BowDuration + 2f);
+                Check("Kip: vuelve a erguirse tras el remate", _ok);
+            }
+
+            // Interrupted y Lapsed: sin gesto especial.
+            RaiseMarchEvent(march, "VerdictStarted", new object[] { null });
+            yield return null;
+            RaiseMarchEvent(march, "VerdictEnded", null, VerdictOutcome.Lapsed);
+            yield return null;
+            Check("viñeta: Lapsed no dispara destello y Kip no agacha la cabeza",
+                !vignette.IsFlashing && (kip == null || !kip.IsHeadBowed));
         }
     }
 }

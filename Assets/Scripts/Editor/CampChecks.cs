@@ -28,6 +28,8 @@ namespace DarkFantasyGD.EditorTools
 
             CheckMoodDefaults();
             CheckRunSession();
+            CheckNightmareData();
+            CheckMovementBonus();
             CheckCampScene();
             CheckRaidScene();
 
@@ -125,6 +127,52 @@ namespace DarkFantasyGD.EditorTools
             Object.DestroyImmediate(session);
         }
 
+        /// <summary>Datos del despertar asustado en CampLoopData (rangos razonables y encaje con el despertar).</summary>
+        private static void CheckNightmareData()
+        {
+            CampLoopData loop = AssetDatabase.LoadAssetAtPath<CampLoopData>(DevSetup.CampLoopAssetPath);
+            Check("CampLoopData cargado", loop != null);
+            if (loop == null)
+            {
+                return;
+            }
+
+            Check("pesadilla: sobresalto entre 0.1 y 0.5 s", loop.NightmareStartleDuration >= 0.1f && loop.NightmareStartleDuration <= 0.5f);
+            Check("pesadilla: incorporación y sacudida razonables",
+                loop.NightmareStartleAmount > 0f && loop.NightmareStartleAmount <= 60f && loop.NightmareStartleShake >= 0f);
+            Check("pesadilla: 2 o 3 pulsos de respiración", loop.NightmareBreathCount >= 2 && loop.NightmareBreathCount <= 3);
+            Check("pesadilla: pulso entre 0.3 y 0.8 s", loop.NightmareBreathDuration >= 0.3f && loop.NightmareBreathDuration <= 0.8f);
+            Check("pesadilla: escala del pulso visible pero discreta (2%-15%)",
+                loop.NightmareBreathScale >= 0.02f && loop.NightmareBreathScale <= 0.15f);
+            Check("pesadilla: pausa antes de levantarse entre 0.3 y 1.2 s",
+                loop.NightmarePauseBeforeRise >= 0.3f && loop.NightmarePauseBeforeRise <= 1.2f);
+            Check("pesadilla: la secuencia cabe en el despertar (<= WakeUpDuration + 1 s)",
+                loop.NightmareSequenceDuration <= loop.WakeUpDuration + 1f);
+        }
+
+        /// <summary>March con +12% de velocidad (10-15%); Tessa sin bonus para no alterar el Acto III.</summary>
+        private static void CheckMovementBonus()
+        {
+            PlayerMovementData march = AssetDatabase.LoadAssetAtPath<PlayerMovementData>(DevSetup.DefaultMovementAssetPath);
+            Check("March: PlayerMovementData cargado", march != null);
+            if (march != null)
+            {
+                Check($"March: speedBonus entre 0.10 y 0.15 ({march.SpeedBonus:F2})",
+                    march.SpeedBonus >= 0.10f && march.SpeedBonus <= 0.15f);
+                Check($"March: velocidad efectiva = moveSpeed x (1 + bonus) ({march.EffectiveMoveSpeed:F2})",
+                    Mathf.Abs(march.EffectiveMoveSpeed - march.MoveSpeed * (1f + march.SpeedBonus)) < 0.0001f
+                    && Mathf.Abs(march.EffectiveMoveSpeed - 5f * 1.12f) < 0.3f);
+            }
+
+            PlayerMovementData tessa = AssetDatabase.LoadAssetAtPath<PlayerMovementData>(DevSetup.TessaMovementAssetPath);
+            Check("Tessa: TessaMovement.asset existe (reejecuta Setup Act3)", tessa != null);
+            if (tessa != null)
+            {
+                Check("Tessa: sin bonus, velocidad efectiva igual a la base de siempre (5)",
+                    Mathf.Approximately(tessa.SpeedBonus, 0f) && Mathf.Abs(tessa.EffectiveMoveSpeed - 5f) < 0.0001f);
+            }
+        }
+
         private static void CheckCampScene()
         {
             Check("Camp.unity existe", System.IO.File.Exists(DevSetup.CampScenePath));
@@ -139,6 +187,7 @@ namespace DarkFantasyGD.EditorTools
             PlayerController march = Find<PlayerController>(scene);
             KipCompanion kip = Find<KipCompanion>(scene);
             CampArrival arrival = Find<CampArrival>(scene);
+            CheckKipStone("Camp: ", kip);
             SceneExit exit = Find<SceneExit>(scene);
 
             Check("Camp: hoguera, March, Kip, llegada y salida presentes",
@@ -214,6 +263,7 @@ namespace DarkFantasyGD.EditorTools
             ScreenFadePlaceholder fade = Find<ScreenFadePlaceholder>(scene);
             TrainingAttacker attacker = Find<TrainingAttacker>(scene);
             GameObject returnExit = Root(scene, DevSetup.RaidCampReturnName);
+            CheckKipStone("TestLighting: ", kip);
 
             Check("TestLighting: Kip, director, bucle de muerte y fundido presentes",
                 kip != null && director != null && deathLoop != null && fade != null);
@@ -283,6 +333,25 @@ namespace DarkFantasyGD.EditorTools
             }
 
             return null;
+        }
+
+        /// <summary>Kip testigo del Veredicto: piedra hija con sprite cableada en KipCompanion y KipData con valores válidos.</summary>
+        private static void CheckKipStone(string prefix, KipCompanion kip)
+        {
+            if (kip == null)
+            {
+                return;
+            }
+
+            Transform stone = kip.transform.Find(DevSetup.KipStoneName);
+            SerializedObject so = new SerializedObject(kip);
+            Check(prefix + "Kip con piedra placeholder (hijo Stone con sprite, cableado en KipCompanion)",
+                stone != null && stone.GetComponent<SpriteRenderer>() != null
+                && stone.GetComponent<SpriteRenderer>().sprite != null
+                && so.FindProperty("stone") != null && so.FindProperty("stone").objectReferenceValue == stone);
+
+            KipData data = so.FindProperty("data").objectReferenceValue as KipData;
+            Check(prefix + "KipData con valores válidos del testigo del Veredicto", data != null && data.IsStoneConfigValid());
         }
 
         private static bool Ref(Object owner, string property)

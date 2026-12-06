@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DarkFantasyGD.Combat
 {
     /// <summary>
-    /// Placeholder: muestra sobre un enemigo con peso vulnerable las acciones de rematar y perdonar.
+    /// Placeholder: muestra sobre un enemigo con peso vulnerable las acciones de rematar (Q) y perdonar (R).
     /// No es la interfaz final; sin menús ni botones.
     /// </summary>
     [DisallowMultipleComponent]
@@ -46,8 +46,8 @@ namespace DarkFantasyGD.Combat
             float x = screen.x;
             float y = Screen.height - screen.y;
 
-            GUI.Label(new Rect(x - 250f, y - 50f, 500f, 40f), "Mantén ATAQUE: rematar", _style);
-            GUI.Label(new Rect(x - 250f, y - 12f, 500f, 40f), "PARRY: perdonar", _style);
+            GUI.Label(new Rect(x - 250f, y - 50f, 500f, 40f), "Q: rematar", _style);
+            GUI.Label(new Rect(x - 250f, y - 12f, 500f, 40f), "R: perdonar", _style);
         }
     }
 }

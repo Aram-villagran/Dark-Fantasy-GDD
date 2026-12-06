@@ -39,13 +39,21 @@ namespace DarkFantasyGD.Combat
         [SerializeField] private LineRenderer telegraphProgress;
         [SerializeField] private Health health;
 
+        // El rojo carmesí queda reservado al aviso letal (telegrafiado y barra de progreso) y al remate.
+        // Los campos de color se renombraron para que las escenas guardadas con los rojos antiguos tomen estos valores.
         [Header("Feedback placeholder")]
-        [SerializeField] private Color telegraphColor = new Color(1f, 0.55f, 0.1f);
+        [Tooltip("Tinte del enemigo mientras telegrafía un golpe: aviso letal (rojo carmesí).")]
+        [SerializeField] private Color lethalTelegraphColor = new Color(0.86f, 0.08f, 0.24f);
         [SerializeField] private Color stunColor = new Color(0.3f, 0.45f, 1f);
-        [SerializeField] private Color hitFlashColor = Color.red;
+        [Tooltip("Destello al recibir un golpe del jugador (blanco hueso; no es rojo).")]
+        [SerializeField] private Color hitFlashTint = new Color(0.93f, 0.9f, 0.8f);
         [SerializeField, Min(0f)] private float hitFlashDuration = 0.12f;
         [SerializeField] private Color outlineColor = new Color(1f, 0.7f, 0.15f);
-        [SerializeField] private Color progressColor = new Color(1f, 0.25f, 0.1f);
+        [Tooltip("Barra de progreso del aviso letal (rojo carmesí).")]
+        [SerializeField] private Color lethalProgressColor = new Color(0.86f, 0.08f, 0.24f);
+        [Tooltip("Destello del enemigo al ser rematado (rojo carmesí).")]
+        [SerializeField] private Color executeFlashColor = new Color(0.86f, 0.08f, 0.24f);
+        [SerializeField, Min(0f)] private float executeFlashDuration = 0.25f;
         [SerializeField] private Color strikeFlashColor = new Color(1f, 0.9f, 0.9f);
         [SerializeField, Min(0f)] private float strikeFlashDuration = 0.1f;
         [SerializeField] private Color deadColor = new Color(0.25f, 0.25f, 0.25f, 0.5f);
@@ -60,6 +68,7 @@ namespace DarkFantasyGD.Combat
         private bool _vulnerabilityAnnounced;
         private float _hitFlashTimer;
         private float _strikeFlashTimer;
+        private float _executeFlashTimer;
         private Vector2 _lockedDirection = Vector2.right;
         private Vector2 _knockbackVelocity;
         private float _knockbackEndTime = float.NegativeInfinity;
@@ -124,9 +133,15 @@ namespace DarkFantasyGD.Combat
 
         /// <summary>
         /// Si es true, el enemigo no es vulnerable: IsVulnerable es false, TryExecute/TrySpare devuelven false y al
-        /// aturdirse por parry NO se emite VulnerabilityStarted (el aturdimiento sí ocurre: ventana de contraataque).
+        /// aturdirse por parry NO se emite VulnerabilityStarted ni se abre el Veredicto (el aturdimiento sí ocurre).
         /// </summary>
         public bool MercyLocked { get; set; }
+
+        /// <summary>
+        /// Si es true, el aturdimiento no expira por tiempo mientras dure (lo fija el Veredicto de March). Se desactiva
+        /// solo al salir de Stunned.
+        /// </summary>
+        public bool StunHeld { get; set; }
 
         /// <summary>Si es true, ReceiveHit no aplica daño, emite HitGuarded y devuelve Ignored (sin efectos colaterales para el atacante).</summary>
         public bool Guarding { get; set; }
@@ -171,7 +186,11 @@ namespace DarkFantasyGD.Combat
 
         // ---- IMercyTarget ----
 
-        public bool IsVulnerable => !MercyLocked && _phase == Phase.Stunned && (health == null || !health.IsDead);
+        /// <summary>True si el enemigo es consciente (puede suplicar, ser rematado o perdonado); las bestias solo se aturden.</summary>
+        public bool IsConscious => data != null && data.Conscious;
+
+        public bool IsVulnerable =>
+            !MercyLocked && IsConscious && _phase == Phase.Stunned && (health == null || !health.IsDead);
 
         public EnemyWeight Weight => data != null ? data.Weight : EnemyWeight.Common;
 
@@ -183,6 +202,9 @@ namespace DarkFantasyGD.Combat
             {
                 return false;
             }
+
+            // El destello carmesí se mantiene sobre el color de muerte unos instantes.
+            _executeFlashTimer = executeFlashDuration;
 
             // Health.Died lanza HandleDied de forma síncrona y pasa a Dead.
             health.Kill();
@@ -247,6 +269,41 @@ namespace DarkFantasyGD.Combat
 
             RestoreAfterDeath();
             SetPhase(Phase.Stunned, data.StunOnParry);
+            NotifyVerdictHost();
+        }
+
+        /// <summary>
+        /// Sale del aturdimiento ahora: el enemigo se recupera y vuelve a su fase normal (emite VulnerabilityEnded).
+        /// Lo usa el Veredicto cuando se agota sin decisión. No hace nada fuera de Stunned.
+        /// </summary>
+        public void RecoverFromStun()
+        {
+            if (_phase != Phase.Stunned)
+            {
+                return;
+            }
+
+            SetPhase(PhaseAfterRecovery(), 0f);
+        }
+
+        /// <summary>Avisa a la víctima de su último golpe (March) de que este enemigo quedó vulnerable, para abrir el Veredicto.</summary>
+        private void NotifyVerdictHost()
+        {
+            if (!IsVulnerable || target == null)
+            {
+                return;
+            }
+
+            IVerdictHost host = target.GetComponentInParent<IVerdictHost>();
+            if (host != null)
+            {
+                host.BeginVerdict(this);
+            }
+        }
+
+        private Phase PhaseAfterRecovery()
+        {
+            return AutoAttack && TargetDistance() <= data.DetectRange ? Phase.Approach : Phase.Idle;
         }
 
         /// <summary>Restaura vida, colliders, color, velocidad y temporizadores (lógica común de reinicio y revivir).</summary>
@@ -255,6 +312,7 @@ namespace DarkFantasyGD.Combat
             _knockbackEndTime = float.NegativeInfinity;
             _hitFlashTimer = 0f;
             _strikeFlashTimer = 0f;
+            _executeFlashTimer = 0f;
 
             foreach (Collider2D collider in GetComponents<Collider2D>())
             {
@@ -344,6 +402,7 @@ namespace DarkFantasyGD.Combat
 
             if (_hitFlashTimer > 0f) _hitFlashTimer -= dt;
             if (_strikeFlashTimer > 0f) _strikeFlashTimer -= dt;
+            if (_executeFlashTimer > 0f) _executeFlashTimer -= dt;
 
             switch (_phase)
             {
@@ -370,10 +429,16 @@ namespace DarkFantasyGD.Combat
 
                 case Phase.Recover:
                 case Phase.Stunned:
+                    if (_phase == Phase.Stunned && StunHeld)
+                    {
+                        // Veredicto en curso: el aturdimiento no expira solo.
+                        break;
+                    }
+
                     _phaseTimer -= dt;
                     if (_phaseTimer <= 0f)
                     {
-                        SetPhase(AutoAttack && TargetDistance() <= data.DetectRange ? Phase.Approach : Phase.Idle, 0f);
+                        SetPhase(PhaseAfterRecovery(), 0f);
                     }
 
                     break;
@@ -557,13 +622,14 @@ namespace DarkFantasyGD.Combat
         private void Strike()
         {
             HitResult result = HitResult.Ignored;
+            IDamageable damageable = null;
             Vector2 origin = transform.position;
 
             if (target != null
                 && EnemyAttackArea.Contains(
                     origin, _lockedDirection, data.StrikeRange, data.AttackHalfAngle, target.position))
             {
-                IDamageable damageable = target.GetComponentInParent<IDamageable>();
+                damageable = target.GetComponentInParent<IDamageable>();
                 if (damageable != null)
                 {
                     Vector2 direction = ((Vector2)target.position - origin).normalized;
@@ -579,6 +645,12 @@ namespace DarkFantasyGD.Combat
             {
                 ParriedCount++;
                 SetPhase(Phase.Stunned, data.StunOnParry);
+
+                // Un consciente vulnerable abre el Veredicto en la víctima del parry; una bestia solo queda aturdida.
+                if (IsVulnerable && damageable is IVerdictHost host)
+                {
+                    host.BeginVerdict(this);
+                }
             }
             else
             {
@@ -595,8 +667,8 @@ namespace DarkFantasyGD.Combat
 
             if (phase == Phase.Stunned && previous != Phase.Stunned)
             {
-                // Con MercyLocked el aturdimiento ocurre pero no se anuncia la vulnerabilidad.
-                _vulnerabilityAnnounced = !MercyLocked;
+                // Con MercyLocked, o en una bestia, el aturdimiento ocurre pero no se anuncia la vulnerabilidad.
+                _vulnerabilityAnnounced = !MercyLocked && IsConscious;
                 if (_vulnerabilityAnnounced)
                 {
                     VulnerabilityStarted?.Invoke(this);
@@ -604,6 +676,7 @@ namespace DarkFantasyGD.Combat
             }
             else if (previous == Phase.Stunned && phase != Phase.Stunned)
             {
+                StunHeld = false;
                 if (_vulnerabilityAnnounced)
                 {
                     _vulnerabilityAnnounced = false;
@@ -633,13 +706,13 @@ namespace DarkFantasyGD.Combat
             {
                 float t = 1f - Mathf.Clamp01(_phaseTimer / _telegraphDuration);
                 DrawOutline(origin, outlineColor);
-                DrawProgress(origin, t * data.StrikeRange, progressColor);
+                DrawProgress(origin, t * data.StrikeRange, lethalProgressColor);
             }
             else if (_strikeFlashTimer > 0f)
             {
                 // Destello del golpe: cono completo en color de impacto.
                 DrawOutline(origin, strikeFlashColor);
-                DrawProgress(origin, data.StrikeRange, hitFlashColor);
+                DrawProgress(origin, data.StrikeRange, lethalProgressColor);
             }
             else
             {
@@ -693,7 +766,7 @@ namespace DarkFantasyGD.Combat
 
             if (_phase == Phase.Dead)
             {
-                spriteRenderer.color = deadColor;
+                spriteRenderer.color = _executeFlashTimer > 0f ? executeFlashColor : deadColor;
             }
             else if (_phase == Phase.Spared)
             {
@@ -701,11 +774,11 @@ namespace DarkFantasyGD.Combat
             }
             else if (_hitFlashTimer > 0f)
             {
-                spriteRenderer.color = hitFlashColor;
+                spriteRenderer.color = hitFlashTint;
             }
             else if (_phase == Phase.Telegraph)
             {
-                spriteRenderer.color = telegraphColor;
+                spriteRenderer.color = lethalTelegraphColor;
             }
             else if (_phase == Phase.Stunned)
             {

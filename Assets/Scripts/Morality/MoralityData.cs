@@ -38,12 +38,6 @@ namespace DarkFantasyGD.Morality
         [Tooltip("Delta al rematar a un enemigo con peso (negativo).")]
         [SerializeField] private int weightyExecuteDelta = -15;
 
-        [Header("Cámara lenta (decisión con peso)")]
-        [Tooltip("Duración en segundos reales de la cámara lenta.")]
-        [SerializeField, Min(0f)] private float slowMotionDuration = 1f;
-        [Tooltip("Escala de tiempo durante la cámara lenta.")]
-        [SerializeField, Range(0.01f, 1f)] private float slowMotionTimeScale = 0.3f;
-
         public int MinValue => minValue;
         public int MaxValue => maxValue;
         public int StartValue => startValue;
@@ -56,8 +50,6 @@ namespace DarkFantasyGD.Morality
         public int CommonRaidCap => commonRaidCap;
         public int WeightySpareDelta => weightySpareDelta;
         public int WeightyExecuteDelta => weightyExecuteDelta;
-        public float SlowMotionDuration => slowMotionDuration;
-        public float SlowMotionTimeScale => slowMotionTimeScale;
 
         /// <summary>Aplica el rango y los umbrales (usado por herramientas de editor).</summary>
         public void ConfigureRange(int newMin, int newMax, int newStart, int newLevel5Min, int newLevel4Min, int newLevel3Min, int newLevel2Min)
@@ -88,8 +80,6 @@ namespace DarkFantasyGD.Morality
             commonExecuteDelta = Mathf.Min(0, commonExecuteDelta);
             weightySpareDelta = Mathf.Max(0, weightySpareDelta);
             weightyExecuteDelta = Mathf.Min(0, weightyExecuteDelta);
-            slowMotionDuration = Mathf.Max(0f, slowMotionDuration);
-            slowMotionTimeScale = Mathf.Clamp(slowMotionTimeScale, 0.01f, 1f);
         }
     }
 }

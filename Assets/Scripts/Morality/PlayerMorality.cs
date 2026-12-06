@@ -18,6 +18,9 @@ namespace DarkFantasyGD.Morality
         /// <summary>Medidor moral (null si falta MoralityData).</summary>
         public MoralityMeter Meter => _meter;
         public MoralityData MoralityData => moralityData;
+
+        /// <summary>Sesión de juego enlazada (null si no hay): el remate le suma chatarra.</summary>
+        public RunSession Session => session;
         public int Value => _meter != null ? _meter.Value : 0;
         public MoralLevel Level => _meter != null ? _meter.Level : MoralLevel.WarmAsh;
 

@@ -307,7 +307,7 @@ namespace DarkFantasyGD.EditorTools
             Check("el jugador emite HitReceived con Hit",
                 _playerHitCount == playerHitsBefore + 1 && _lastPlayerHit == HitResult.Hit);
 
-            // 3) Parry a tiempo y contraataque.
+            // 3) Parry a tiempo: aturde, abre el Veredicto y NO da contraataque.
             yield return WaitUntil(() => _attacker.CurrentPhase == TrainingAttacker.Phase.Telegraph && PlayerFree());
             _player.SetFacingDirection((Vector2)_attacker.transform.position - (Vector2)_player.transform.position);
             yield return WaitUntil(() => _attacker.TelegraphRemaining > 0f && _attacker.TelegraphRemaining <= 0.08f);
@@ -318,14 +318,15 @@ namespace DarkFantasyGD.EditorTools
             Check("el enemigo queda Stunned", _attacker.CurrentPhase == TrainingAttacker.Phase.Stunned);
             Check("ParriedCount es 1", _attacker.ParriedCount == 1);
 
-            int hitsBefore = _attacker.HitCount;
-            float damageBefore = _attacker.DamageTaken;
-            Check("TryStartAttack (contraataque)", _player.TryStartAttack());
+            Check("el parry abre el Veredicto (cámara lenta)", _player.IsInVerdict && Time.timeScale < 1f);
+            yield return WaitUntil(() => !_player.IsInVerdict);
+            Check("sin decidir, el Veredicto se agota y el enemigo se recupera",
+                Mathf.Approximately(Time.timeScale, 1f) && !_attacker.IsVulnerable
+                && _attacker.CurrentPhase != TrainingAttacker.Phase.Stunned);
+
+            // Sin contraataque: el daño del ataque tras el parry lo cubren ParryPlaymodeChecks y MoralityPlaymodeChecks;
+            // aquí no se golpea al enemigo para que su knockback no altere el resto de la secuencia.
             yield return WaitUntil(PlayerFree);
-            Check("el contraataque golpea al enemigo", _attacker.HitCount == hitsBefore + 1);
-            float expected = _player.AttackData.Damage * parryData.CounterDamageMultiplier;
-            Check("daño del contraataque = daño x multiplicador",
-                Mathf.Abs(_attacker.DamageTaken - damageBefore - expected) < 0.01f);
 
             // 4) Parry demasiado pronto: el golpe cae en la recuperación.
             yield return WaitUntil(() => _attacker.CurrentPhase == TrainingAttacker.Phase.Telegraph && PlayerFree());

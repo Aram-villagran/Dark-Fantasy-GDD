@@ -170,11 +170,9 @@ namespace DarkFantasyGD.EditorTools
             Check("Raid: ScrapCollector y al menos tres ScrapPickup con sesión",
                 march.GetComponent<ScrapCollector>() != null && CountPickups(scene) >= 3);
 
-            WeightyMercySlowMotion slow = Find<WeightyMercySlowMotion>(scene);
-            SerializedProperty targets = slow != null ? new SerializedObject(slow).FindProperty("targets") : null;
-            Check("Raid: la cámara lenta existente apunta al enemigo con peso",
-                slow != null && Ref(slow, "data") && targets != null && targets.arraySize == 1
-                && targets.GetArrayElementAtIndex(0).objectReferenceValue == weighty);
+            // La cámara lenta es del Veredicto del jugador: no queda ningún objeto propio de cámara lenta en la escena.
+            Check("Raid: sin objeto de cámara lenta aparte (la hace el Veredicto de March)",
+                !DevSetup.HasRootEndingWith(scene, "SlowMotion"));
 
             KipCompanion kip = Find<KipCompanion>(scene);
             SerializedProperty threats = kip != null ? new SerializedObject(kip).FindProperty("threatSources") : null;

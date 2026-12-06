@@ -13,13 +13,16 @@ namespace DarkFantasyGD.Player
         [SerializeField] private PlayerController controller;
         [SerializeField] private SpriteRenderer spriteRenderer;
 
+        // hitFlashTint y parryFailColor sustituyen a los antiguos campos de color rojo: el nombre nuevo hace que las
+        // escenas guardadas tomen estos valores en vez de arrastrar los rojos serializados.
         [Header("Colores")]
-        [SerializeField] private Color hitColor = new Color(1f, 0.15f, 0.15f);
+        [Tooltip("Golpe recibido: blanco hueso (el rojo carmesí queda reservado al aviso letal y al remate).")]
+        [SerializeField] private Color hitFlashTint = new Color(0.93f, 0.9f, 0.8f);
         [SerializeField] private Color deadColor = new Color(0.2f, 0.2f, 0.2f);
-        [SerializeField] private Color exposedColor = new Color(0.5f, 0.05f, 0.05f);
+        [Tooltip("Parry fallido: gris hierro apagado.")]
+        [SerializeField] private Color parryFailColor = new Color(0.36f, 0.37f, 0.4f);
         [SerializeField] private Color parryWindowColor = Color.cyan;
         [SerializeField] private Color parryRecoveryColor = new Color(0.45f, 0.55f, 0.7f);
-        [SerializeField] private Color counterWindowColor = Color.yellow;
         [SerializeField] private Color deflectFlashColor = Color.white;
         [SerializeField] private Color radianceFlashColor = new Color(1f, 1f, 0.8f);
         [SerializeField] private Color selfDamageFlashColor = new Color(0.8f, 0.2f, 0.9f);
@@ -121,11 +124,11 @@ namespace DarkFantasyGD.Player
             }
             else if (_hitFlashTimer > 0f)
             {
-                color = hitColor;
+                color = hitFlashTint;
             }
             else if (controller.IsExposed)
             {
-                color = exposedColor;
+                color = parryFailColor;
             }
             else if (controller.IsParryWindowActive)
             {
@@ -134,10 +137,6 @@ namespace DarkFantasyGD.Player
             else if (controller.IsParryRecovery)
             {
                 color = parryRecoveryColor;
-            }
-            else if (controller.IsCounterWindowOpen)
-            {
-                color = counterWindowColor;
             }
             else
             {

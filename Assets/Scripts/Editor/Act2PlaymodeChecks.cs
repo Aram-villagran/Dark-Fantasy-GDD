@@ -51,7 +51,6 @@ namespace DarkFantasyGD.EditorTools
         private static TrainingAttacker _weighty;
         private static readonly List<TrainingAttacker> Commons = new List<TrainingAttacker>();
         private static SceneExit _exit;
-        private static WeightyMercySlowMotion _slow;
         private static ClosingSubtitle _nameSubtitle;
         private static int _decisionEvents;
         private static MercyDecision _lastDecision;
@@ -320,6 +319,13 @@ namespace DarkFantasyGD.EditorTools
         }
 
         /// <summary>Parry perfecto contra el enemigo, que queda aturdido (vulnerable).</summary>
+        private static IEnumerator StunEnemyReady(TrainingAttacker enemy)
+        {
+            // Parry perfecto y espera (tiempo real) al bloqueo de entrada del Veredicto: listo para rematar o perdonar.
+            yield return StunEnemy(enemy);
+            yield return WaitReal(_march.MercyData.VerdictInputLock + 0.05f);
+        }
+
         private static IEnumerator StunEnemy(TrainingAttacker enemy)
         {
             yield return WaitForReal(PlayerFree, 3f);
@@ -415,7 +421,6 @@ namespace DarkFantasyGD.EditorTools
             _march = Find<PlayerController>();
             _morality = Find<PlayerMorality>();
             _raid = Find<Act2RaidDirector>();
-            _slow = Find<WeightyMercySlowMotion>();
             _exit = OnRoot<SceneExit>(prefix + "Exit");
             _weighty = OnRoot<TrainingAttacker>(prefix + "WeightyEnemy");
             _nameSubtitle = OnRoot<ClosingSubtitle>(prefix + "NameSubtitle");
@@ -453,16 +458,17 @@ namespace DarkFantasyGD.EditorTools
                 };
             }
 
-            if (_slow != null)
+            if (_march != null)
             {
-                _slow.SlowMotionStarted += () => _slowStart = Time.unscaledTime;
-                _slow.SlowMotionEnded += () => _slowEnd = Time.unscaledTime;
+                // La cámara lenta es la del Veredicto de March.
+                _march.VerdictStarted += attacker => _slowStart = Time.unscaledTime;
+                _march.VerdictEnded += (attacker, outcome) => _slowEnd = Time.unscaledTime;
             }
         }
 
         private static bool RaidRefsOk()
         {
-            return _march != null && _morality != null && _raid != null && _slow != null && _exit != null
+            return _march != null && _morality != null && _raid != null && _exit != null
                 && _weighty != null && _nameSubtitle != null && Commons.Count == 3;
         }
 
@@ -471,7 +477,7 @@ namespace DarkFantasyGD.EditorTools
             string label = prefix.TrimEnd('_');
             ResetSession(startStep);
             yield return LoadRaid(scenePath, prefix);
-            Check($"{label}: escena cargada con March, moral, director, enemigos, cámara lenta, nombre y salida", RaidRefsOk());
+            Check($"{label}: escena cargada con March, moral, director, enemigos, nombre y salida", RaidRefsOk());
             if (!RaidRefsOk())
             {
                 yield break;
@@ -497,21 +503,22 @@ namespace DarkFantasyGD.EditorTools
                 && _weighty.Weight == EnemyWeight.Weighty);
             Check($"{label}: se muestra su nombre «{zone.WeightyName}»", _nameSubtitle.CurrentText == zone.WeightyName);
 
-            // Primer parry: ventana de cámara lenta de 1 s reales, sin decidir.
+            // Primer parry: Veredicto de cámara lenta (1.2 s reales), sin decidir.
+            PlayerMercyData mercy = _march.MercyData;
             yield return StunEnemy(_weighty);
-            Check($"{label}: parry perfecto deja vulnerable y hay cámara lenta a escala {_moralityData.SlowMotionTimeScale:F1}",
-                _ok && _slow.IsActive && Mathf.Abs(Time.timeScale - _moralityData.SlowMotionTimeScale) < 0.06f);
-            yield return WaitForReal(() => !_slow.IsActive && _slowEnd >= 0f, 2.5f);
+            Check($"{label}: parry perfecto deja vulnerable y hay cámara lenta a escala {mercy.VerdictTimeScale:F1}",
+                _ok && _march.IsInVerdict && Mathf.Abs(Time.timeScale - mercy.VerdictTimeScale) < 0.06f);
+            yield return WaitForReal(() => !_march.IsInVerdict && _slowEnd >= 0f, 2.5f);
             float slowDuration = _slowEnd - _slowStart;
-            Check($"{label}: la cámara lenta dura ~{_moralityData.SlowMotionDuration:F1}s reales ({slowDuration:F2}s) y el tiempo vuelve a 1",
-                _ok && Mathf.Abs(slowDuration - _moralityData.SlowMotionDuration) < 0.35f && Mathf.Approximately(Time.timeScale, 1f));
+            Check($"{label}: el Veredicto dura ~{mercy.VerdictDuration:F1}s reales ({slowDuration:F2}s) y el tiempo vuelve a 1",
+                _ok && Mathf.Abs(slowDuration - mercy.VerdictDuration) < 0.35f && Mathf.Approximately(Time.timeScale, 1f));
             yield return WaitForReal(() => !_weighty.IsVulnerable, 8f);
             Check($"{label}: sin decidir no se registra nada y la salida sigue cerrada",
                 _ok && _decisionEvents == 0 && !_raid.Decided && _session.Act2Step == startStep && !_exit.gameObject.activeSelf);
 
             // Segundo parry: decisión.
-            yield return StunEnemy(_weighty);
-            Check($"{label}: segundo parry perfecto", _ok && _slow.IsActive);
+            yield return StunEnemyReady(_weighty);
+            Check($"{label}: segundo parry perfecto", _ok && _march.IsInVerdict);
             int before = _morality.Value;
             bool resolved = spare ? _march.TrySpare() : _march.TryExecute();
             MercyDecision expected = spare ? MercyDecision.Spare : MercyDecision.Execute;
@@ -522,7 +529,7 @@ namespace DarkFantasyGD.EditorTools
             Check($"{label}: la moral se mueve {expectedDelta:+#;-#} (peso)",
                 _lastMercy == expected && _lastMercyDelta == expectedDelta && _morality.Value == before + expectedDelta);
             Check($"{label}: al resolverse la cámara lenta termina y el tiempo vuelve a 1",
-                !_slow.IsActive && Mathf.Approximately(Time.timeScale, 1f));
+                !_march.IsInVerdict && Mathf.Approximately(Time.timeScale, 1f));
             Check($"{label}: el Acto II avanza a {doneStep}", _session.Act2Step == doneStep);
             Check($"{label}: la salida se activa y lleva a {zone.NextSceneName}",
                 _exit.gameObject.activeSelf && _raid.ExitActive && _exit.CurrentTargetSceneName == zone.NextSceneName);

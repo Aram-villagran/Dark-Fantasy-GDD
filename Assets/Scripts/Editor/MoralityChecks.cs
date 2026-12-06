@@ -1,5 +1,6 @@
 using DarkFantasyGD.Combat;
 using DarkFantasyGD.Morality;
+using DarkFantasyGD.Player;
 using UnityEditor;
 using UnityEngine;
 
@@ -27,6 +28,7 @@ namespace DarkFantasyGD.EditorTools
             CheckEvents(data);
             CheckStyles(style);
             CheckPlayerMoralityWithoutData();
+            CheckVerdictData();
 
             Object.DestroyImmediate(data);
             Object.DestroyImmediate(style);
@@ -199,6 +201,36 @@ namespace DarkFantasyGD.EditorTools
 
             Check("PlayerMorality sin data no lanza excepciones", noThrow);
             Check("PlayerMorality sin data devuelve perfil neutral", neutral);
+        }
+
+        /// <summary>Datos del Veredicto (valores por defecto y asset), consciente por defecto y enum de resultados.</summary>
+        private static void CheckVerdictData()
+        {
+            PlayerMercyData fresh = ScriptableObject.CreateInstance<PlayerMercyData>();
+            Check("Veredicto: duración por defecto 1.2 s y bloqueo de entrada 0.15 s",
+                Mathf.Approximately(fresh.VerdictDuration, 1.2f) && Mathf.Approximately(fresh.VerdictInputLock, 0.15f)
+                && fresh.VerdictInputLock < fresh.VerdictDuration);
+            Check("Veredicto: cámara lenta 0.3 (nunca pausa) y guardia baja al perdonar 0.3 s",
+                Mathf.Approximately(fresh.VerdictTimeScale, 0.3f) && fresh.VerdictTimeScale > 0f
+                && Mathf.Approximately(fresh.SpareGuardDelay, 0.3f));
+            Check("Veredicto: remate da scrap_iron, chatarra y vida positivas",
+                fresh.ExecuteScrapTypeId == "scrap_iron" && fresh.ExecuteScrapAmount > 0 && fresh.ExecuteHealAmount > 0f);
+            Object.DestroyImmediate(fresh);
+
+            PlayerMercyData asset = AssetDatabase.LoadAssetAtPath<PlayerMercyData>(DevSetup.PlayerDataFolder + "/DefaultPlayerMercy.asset");
+            Check("Veredicto: el asset DefaultPlayerMercy tiene los datos en rango",
+                asset != null && Mathf.Approximately(asset.VerdictDuration, 1.2f)
+                && Mathf.Approximately(asset.VerdictInputLock, 0.15f) && Mathf.Approximately(asset.VerdictTimeScale, 0.3f)
+                && Mathf.Approximately(asset.SpareGuardDelay, 0.3f));
+
+            TrainingAttackerData attacker = ScriptableObject.CreateInstance<TrainingAttackerData>();
+            Check("enemigo: consciente por defecto", attacker.Conscious);
+            attacker.SetConscious(false);
+            Check("enemigo: SetConscious(false) lo marca como bestia", !attacker.Conscious);
+            Object.DestroyImmediate(attacker);
+
+            Check("VerdictOutcome tiene Executed, Spared, Lapsed e Interrupted",
+                System.Enum.GetValues(typeof(VerdictOutcome)).Length == 4);
         }
 
         private static void Check(string name, bool passed)

@@ -97,7 +97,7 @@ namespace DarkFantasyGD.Story
 
         [Header("Aviso de rematar/perdonar en Act1_Raid (PROPUESTA)")]
         [Tooltip("Línea discreta que se muestra mientras el enemigo con peso está vulnerable. Sin menú ni caja.")]
-        [SerializeField] private string mercyHintText = "Mantén ataque — rematar   ·   Parry — perdonar";
+        [SerializeField] private string mercyHintText = "Q — rematar   ·   R — perdonar";
         [Tooltip("Color apagado del texto (el alfa lo marca MercyHintMaxAlpha).")]
         [SerializeField] private Color mercyHintColor = new Color(0.78f, 0.76f, 0.72f, 1f);
         [Tooltip("Opacidad máxima del aviso.")]

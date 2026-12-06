@@ -498,16 +498,8 @@ namespace DarkFantasyGD.EditorTools
                 gate != null && gate.activeSelf && gate.GetComponent<BoxCollider2D>() != null
                 && !gate.GetComponent<BoxCollider2D>().isTrigger);
 
-            WeightyMercySlowMotion slow = Find<WeightyMercySlowMotion>(scene);
-            SerializedProperty targets = slow != null ? new SerializedObject(slow).FindProperty("targets") : null;
-            bool hasMalen = false;
-            for (int i = 0; targets != null && i < targets.arraySize; i++)
-            {
-                hasMalen |= targets.GetArrayElementAtIndex(i).objectReferenceValue == malen;
-            }
-
-            Check("Bóveda: la cámara lenta cubre a los dos enemigos con peso y a Malen",
-                slow != null && Ref(slow, "data") && targets != null && targets.arraySize == 3 && hasMalen);
+            Check("Bóveda: sin objeto de cámara lenta aparte (la hace el Veredicto de March)",
+                !DevSetup.HasRootEndingWith(scene, "SlowMotion"));
 
             RaidDeathLoop deathLoop = Find<RaidDeathLoop>(scene);
             Check("Bóveda: RaidDeathLoop cableado",
